@@ -291,18 +291,27 @@ Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCU
 
 The popup can be resized and reopens at that size; `Ctrl+0` (`⌘0`) restores the default. On niri it needs the window rule below to stay floating.
 
-Wayland compositors do not let apps register global shortcuts, so bind the command in the compositor. For [niri](https://github.com/YaLTeR/niri):
+Wayland compositors do not let apps register global shortcuts, so bind the command in the compositor. For [niri](https://github.com/YaLTeR/niri), add this to your `config.kdl`. The native app's three windows (popup, main window, settings) each have their own app id, and a niri config reloads on save, so the rule applies to windows opened afterwards:
 
 ```kdl
 binds {
     Alt+V { spawn "ortu" "--popup"; }
 }
 
+// Native app: the popup, the main window and the settings float, so editing is comfortable.
+window-rule {
+    match app-id="^ortu-rune-(popup|main|settings)$"
+    open-floating true
+}
+
+// Legacy Tauri build only.
 window-rule {
     match app-id="^ortu$" title="^Ortu Quick Access$"
     open-floating true
 }
 ```
+
+Pressing the popup's shortcut again while it is open closes it.
 
 ## Build from source
 

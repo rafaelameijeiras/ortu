@@ -77,10 +77,15 @@ binds {
     Mod+Ctrl+S  { spawn "ortu" "--copy-stack"; }
 }
 window-rule {
-    match app-id="^ortu-rune-(popup|settings)$"
+    match app-id="^ortu-rune-(popup|main|settings)$"
     open-floating true
 }
 ```
+
+The rule floats the popup, the main window and the settings. Niri reloads its
+config on save, and the rule applies to windows opened afterwards. Without it
+the main window and the settings tile like any other window. Running
+`ortu --popup` while the popup is open closes it.
 
 macOS registers `Cmd+Ctrl+V` (popup), `Cmd+Ctrl+B` (paste next) and `Cmd+Ctrl+C`
 (copy to stack) itself, and asks for Accessibility permission on first paste.
