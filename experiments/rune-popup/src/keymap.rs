@@ -100,7 +100,7 @@ use Command::*;
 /// The modifier of "use one of the first nine entries": the keys are this plus 1 to 9.
 pub const NTH: &str = "use_nth";
 pub const NTH_DEFAULT: &str = "mod";
-const NTH_DOC: &str = "Use one of the first nine entries: this modifier plus 1 to 9";
+pub const NTH_DOC: &str = "Use one of the first nine entries: this modifier plus 1 to 9";
 
 /// The table, in the order the config file lists it.
 pub const SPECS: &[Spec] = &[
@@ -139,7 +139,6 @@ pub const SPECS: &[Spec] = &[
 #[derive(Clone)]
 pub struct Keymap {
     binds: Vec<Keybind>,
-    nth_mod: String,
     nth: Vec<Keybind>,
 }
 
@@ -147,7 +146,7 @@ impl Default for Keymap {
     fn default() -> Self {
         let binds = SPECS.iter().map(|spec| with_control_alias(Keybind::new(spec.default))).collect();
         let nth = nth_binds(NTH_DEFAULT).expect("the default modifier parses");
-        Keymap { binds, nth_mod: NTH_DEFAULT.to_owned(), nth }
+        Keymap { binds, nth }
     }
 }
 
@@ -189,7 +188,6 @@ impl Keymap {
     pub fn set(&mut self, name: &str, keys: &str) -> Result<(), String> {
         if name == NTH {
             self.nth = nth_binds(keys)?;
-            self.nth_mod = keys.trim().to_owned();
             return Ok(());
         }
         let Some(spec) = SPECS.iter().find(|spec| spec.name == name) else { return Err("not a key of Ortu".to_owned()) };
@@ -267,10 +265,6 @@ impl Keymap {
         found
     }
 
-    /// What `set` was given for the "use the Nth entry" modifier.
-    pub fn nth_modifier(&self) -> &str {
-        &self.nth_mod
-    }
 }
 
 static KEYMAP: OnceLock<Keymap> = OnceLock::new();

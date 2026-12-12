@@ -2,7 +2,7 @@
 //! what the list holds. The rules are those of `src/routes/popup/+page.svelte`.
 
 use ortu_core::db::ClipboardDB;
-use rune::{Key, KeyEvent};
+use rune::KeyEvent;
 
 use crate::entry::Entry;
 use crate::keymap::{self, Command, Keymap};
@@ -410,6 +410,8 @@ impl Listing {
 
 #[cfg(test)]
 mod tests {
+    use rune::Key;
+
     use super::*;
     use rune::Mods;
 

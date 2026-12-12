@@ -175,7 +175,7 @@ pub fn sections(mac: bool) -> impl Iterator<Item = (&'static str, Vec<(String, S
 
 #[cfg(test)]
 mod tests {
-    use rune::{Key, KeyEvent, Mods};
+    use rune::{Key, KeyEvent};
 
     use super::*;
     use crate::browse::{Context, Mode, action, main_action};

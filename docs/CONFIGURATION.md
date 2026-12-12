@@ -76,6 +76,146 @@ compositor binds the keys and runs `ortu --popup`, `--paste-next` or `--copy-sta
   left at; `Ctrl+0` restores the default.
 - The main and settings windows open centered when created.
 
+## Config file (native app)
+
+A TOML file fixes the settings and **every key** of the native app, for advanced setups
+and for keeping them in a dotfiles repository.
+
+| System | Path |
+|--------|------|
+| Linux, macOS | `~/.config/ortu/config.toml` (`$XDG_CONFIG_HOME/ortu/config.toml` if set) |
+| Windows | `%APPDATA%\com.ortu.clipboard\config.toml` |
+| Any | The file named by the `ORTU_CONFIG` environment variable |
+
+- It is read **once, when Ortu starts**; restart Ortu after editing it.
+- **The file wins.** What it sets is written over the stored setting at every start, and
+  Settings shows that setting as "Fixed in config.toml" and refuses to change it. Remove the
+  line to give Settings control again (the last value stays until you change it).
+- A value that is wrong, a name Ortu does not know, or two keys on the same chord is reported
+  on stderr and ignored; the rest of the file still applies. A file that is not valid TOML is
+  ignored whole.
+- `[keys]` rebinds the popup and the main window's list: every key with an action, including
+  Enter, Esc, the arrows and the image zoom. The Help tab shows the keys you chose. The
+  fields of the group manager, the editor and Settings keep Enter and Esc as text fields do.
+- `ortu --default-conf` prints the example below, every value commented out and set to its
+  default: `ortu --default-conf > ~/.config/ortu/config.toml`.
+
+```toml
+# Ortu configuration. Save it as ~/.config/ortu/config.toml
+# (%APPDATA%\com.ortu.clipboard\config.toml on Windows, or point ORTU_CONFIG at it).
+#
+# It is read when Ortu starts. A value written here always wins: it is applied at every
+# start and Settings shows it as fixed. Remove the line to give Settings control again.
+# A wrong value or an unknown name is reported on stderr and ignored.
+# Uncomment only what you want to change.
+
+# [shortcuts]
+# Open the popup from any application. Windows default: "Alt+V"
+# open_popup = "Cmd+Ctrl+V"
+# Paste the next entry of the stack. Windows default: "Alt+Shift+V"
+# paste_stack = "Cmd+Ctrl+B"
+# Copy the selection to the stack. Windows default: "Ctrl+Shift+C"
+# copy_stack = "Cmd+Ctrl+C"
+
+# [popup]
+# Width the popup opens at, in pixels (400 to 2000)
+# width = 550
+# Height the popup opens at, in pixels (300 to 1600)
+# height = 560
+# Size of text and icons, in percent: 100, 125, 150, 175 or 200
+# scale = 100
+# Open the popup in the middle of the screen
+# centered = true
+# Paste the chosen entry into the app you were using; false only copies it
+# paste_on_select = true
+# Linux only: the keys sent to paste, "shift-insert" or "ctrl-v"
+# linux_paste_keys = "shift-insert"
+
+# [appearance]
+# "system", "light" or "dark"
+# theme = "system"
+# Accent colour, as #rrggbb
+# accent = "#ff8a3d"
+
+# [history]
+# Days to keep history: 0 is forever, or 7, 30, 90; "reboot" clears it when the computer restarts
+# keep_days = 0
+# Most entries to keep; 0 is unlimited
+# max_items = 0
+# History and its search only show entries that are in no group
+# hide_grouped = false
+
+# [privacy]
+# Encrypt and mask copied passwords, API keys, tokens and SSH keys
+# auto_mask_secrets = false
+# Do not record copies the source app marks as confidential
+# skip_concealed = true
+
+# [keys]
+# Chords are mod+shift+t, enter, escape, pageup, contextmenu, f10, comma, +
+# `mod` is Cmd on macOS and Ctrl elsewhere; several keys are separated by commas; "none" unbinds.
+# Use one of the first nine entries: this modifier plus 1 to 9
+# use_nth = "mod"
+# Move the selection up; scroll up in the preview
+# move_up = "up, ctrl+k"
+# Move the selection down; scroll down in the preview
+# move_down = "down, ctrl+j"
+# Move a page up
+# page_up = "pageup"
+# Move a page down
+# page_down = "pagedown"
+# Go to the first row
+# first = "home"
+# Go to the last row
+# last = "end"
+# Scroll left in the preview
+# scroll_left = "left"
+# Scroll right in the preview
+# scroll_right = "right"
+# Use the entry, open the group, or accept a dialog
+# activate = "enter"
+# Leave the group, close the preview or a dialog, or hide the popup
+# back = "escape"
+# Leave the open group while the search is empty
+# leave_group = "backspace"
+# Every action on the entry
+# menu = "mod+enter, ctrl+enter, contextmenu, shift+f10"
+# Delete the entry
+# delete = "delete, super+backspace"
+# Copy without pasting
+# copy = "mod+c"
+# Open or close the full preview
+# preview = "mod+l"
+# Pin or unpin
+# pin = "mod+p"
+# Add to the paste stack
+# stack = "mod+s"
+# Show only text; again to show all
+# filter_text = "mod+t"
+# Show only images; again to show all
+# filter_images = "mod+i"
+# Show only files; again to show all
+# filter_files = "mod+f"
+# Maximise, and back to your size
+# toggle_size = "mod+m"
+# Restore the default window size
+# reset_size = "mod+0"
+# Open settings and help
+# settings = "mod+comma"
+# Open the main window (from the popup)
+# open_main = "mod+."
+# Add the entry to a group (main window)
+# add_to_group = "mod+c"
+# Create, rename and delete groups (main window)
+# manage_groups = "mod+g"
+# Zoom an image in
+# zoom_in = "+, ="
+# Zoom an image out
+# zoom_out = "-"
+# Fit the image to the window
+# zoom_fit = "0"
+```
+
 ## Storage locations
 
 Ortu stores everything under the OS app-data directory for identifier

@@ -102,6 +102,9 @@ and the native app use it, so the rules exist once and are tested once.
 - An **entry menu** with every action of an entry (paste, copy, Copy as, preview,
   edit, pin, stack, group, mask, delete): right click, the `⋮` button,
   `Ctrl+Enter` / `Cmd+Enter`, `Shift+F10` or the Menu key.
+- A **config file** (`~/.config/ortu/config.toml`) fixes the settings and rebinds every key,
+  the in-popup ones too; `ortu --default-conf` prints an example with every value commented
+  out. See [Configuration](docs/CONFIGURATION.md#config-file-native-app).
 - **Rebindable global shortcuts** in Settings, a **popup size** of 100–200 % and
   an option to open the popup centered. Asking for the popup while it is open
   closes it, so the same shortcut or `ortu --popup` toggles it.

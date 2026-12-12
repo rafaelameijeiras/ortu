@@ -13,6 +13,7 @@ use rune::{
 };
 
 use crate::browse::{Action, Move};
+use crate::config;
 use crate::palette::{Palette, color, palette};
 use crate::prefs::{self, Appearance, Theme, Toggle};
 use crate::{Popup, help};
@@ -46,11 +47,16 @@ pub struct Settings {
     capturing: Option<usize>,
     /// Why the last one typed was not taken.
     refused: Option<String>,
+    /// A change the config file does not allow was tried.
+    blocked: bool,
 }
 
 impl Settings {
     /// Saves both retention settings and applies them at once, as the app's page does.
     fn retain(&mut self, days: &str, max: i64) {
+        if self.fixed(prefs::RETENTION_DAYS) || self.fixed(prefs::RETENTION_MAX) {
+            return;
+        }
         if prefs::is_preset(max) {
             self.custom.clear();
         }
@@ -75,7 +81,17 @@ impl Settings {
         }
     }
 
+    /// Whether the config file fixes this setting; if it does, the change is refused and says so.
+    fn fixed(&mut self, key: &str) -> bool {
+        let fixed = config::locked(key);
+        self.blocked = fixed;
+        fixed
+    }
+
     fn set(&mut self, key: &'static str, value: &str) {
+        if self.fixed(key) {
+            return;
+        }
         self.failed = self.db.set_setting(key, value).inspect_err(|e| eprintln!("cannot save the setting: {e}")).is_err();
         self.popup.update(|popup, _| popup.apply_settings());
     }
@@ -83,6 +99,9 @@ impl Settings {
     /// Waits for the new keys of a shortcut. The ones in force are let go meanwhile, or the
     /// system would act on them instead of handing them over.
     fn capture(&mut self, n: usize) {
+        if self.fixed(prefs::HOTKEYS[n].key) {
+            return;
+        }
         self.capturing = Some(n);
         self.refused = None;
         self.popup.update(|popup, _| popup.release_hotkeys());
@@ -188,7 +207,7 @@ fn app(db: Arc<ClipboardDB>, popup: AppHandle<Popup>) -> App<Settings> {
         .init(move || {
             let max = prefs::retention_max(&db);
             let custom = TextEdit::new(if prefs::is_preset(max) { String::new() } else { max.to_string() });
-            Settings { db, popup, me, help: false, offset: Rc::default(), failed: false, custom, notice: None, capturing: None, refused: None }
+            Settings { db, popup, me, help: false, offset: Rc::default(), failed: false, custom, notice: None, capturing: None, refused: None, blocked: false }
         })
 }
 
@@ -211,6 +230,11 @@ fn card(p: &Palette) -> El {
 
 fn heading(title: &str, p: &Palette) -> El {
     words(title.to_uppercase(), 10.0, 600.0, p.fg.alpha(0.4))
+}
+
+/// A description, with a note when the config file fixes the setting.
+fn note(db_key: &str, description: &str) -> String {
+    if config::locked(db_key) { format!("{description} {}", config::FIXED_NOTE) } else { description.to_owned() }
 }
 
 fn named(title: &str, description: &str, p: &Palette) -> El {
@@ -237,7 +261,7 @@ fn switch(db: &ClipboardDB, setting: &'static Toggle, p: &Palette) -> El {
             s.set(setting.key, value);
         })
         .child(knob);
-    card(p).child(named(setting.title, setting.description, p)).child(track)
+    card(p).child(named(setting.title, &note(setting.key, setting.description), p)).child(track)
 }
 
 /// One button of a set where a single one is chosen.
@@ -312,6 +336,9 @@ fn history(s: &Settings, p: &Palette) -> El {
         .child(choice("Max items", limits))
         .child(custom)
         .child(words(format!("{kept} Pinned items and items in your groups are always kept."), 11.0, 400.0, p.fg.alpha(0.5)));
+    if config::locked(prefs::RETENTION_DAYS) || config::locked(prefs::RETENTION_MAX) {
+        body = body.child(words(config::FIXED_NOTE, 11.0, 600.0, p.accent));
+    }
     if let Some(notice) = &s.notice {
         body = body.child(words(notice.clone(), 12.0, 600.0, p.accent));
     }
@@ -349,8 +376,8 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
         .w_full()
         .gap(8.0)
         .child(heading("Appearance", p))
-        .child(card(p).child(named("Theme", "System follows your OS appearance.", p)).child(themes))
-        .child(card(p).child(named("Accent color", "Used for selections and labels.", p)).child(accents));
+        .child(card(p).child(named("Theme", &note(prefs::THEME, "System follows your OS appearance."), p)).child(themes))
+        .child(card(p).child(named("Accent color", &note(prefs::ACCENT, "Used for selections and labels."), p)).child(accents));
     let scale = prefs::popup_scale(db);
     let mut scales = segments(p);
     for (value, label) in prefs::POPUP_SCALES {
@@ -359,7 +386,7 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
         scales = scales.child(button.on_press(move |s: &mut Settings| s.set(prefs::POPUP_SCALE, value)));
     }
     let size = col().w_full().padding(14.0).gap(10.0).radius(12.0).fill(p.surface).border(1.0, p.overlay.alpha(0.08))
-        .child(named("Size", "Text and icons of the popup, for high resolution screens.", p))
+        .child(named("Size", &note(prefs::POPUP_SCALE, "Text and icons of the popup, for high resolution screens."), p))
         .child(row().child(scales));
     let mut popup = col()
         .w_full()
@@ -376,12 +403,19 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
             chords = chords.child(button.on_press(move |s: &mut Settings| s.set(prefs::PASTE_SHORTCUT, value)));
         }
         let about = "Keys sent to paste text. Shift+Insert also works in terminals; choose Ctrl+V for apps that ignore it.";
-        popup = popup.child(card(p).key(prefs::PASTE_SHORTCUT).child(named("Paste shortcut", about, p)).child(chords));
+        popup = popup.child(card(p).key(prefs::PASTE_SHORTCUT).child(named("Paste shortcut", &note(prefs::PASTE_SHORTCUT, about), p)).child(chords));
     }
     let group = |title: &str| col().w_full().gap(8.0).child(heading(title, p));
     let mut part = col().w_full().gap(20.0);
     if s.failed {
         part = part.child(words("Failed to save setting", 12.0, 600.0, p.accent));
+    }
+    if config::locked_count() > 0 {
+        let said = format!("{} settings are fixed in {}.", config::locked_count(), config::path().display());
+        part = part.child(words(said, 11.0, 400.0, p.fg.alpha(0.5)));
+    }
+    if s.blocked {
+        part = part.child(words(config::FIXED_NOTE, 12.0, 600.0, p.accent));
     }
     part.child(group("Groups").child(switch(db, &prefs::HIDE_GROUPED, p)))
         .child(appearance)
@@ -415,7 +449,7 @@ fn shortcuts(s: &Settings, p: &Palette) -> El {
             .label(hotkey.title)
             .child(text(shown).font(tok::TextStyle::new(12.0, 600.0)).color(ink))
             .on_press(move |s: &mut Settings| s.capture(n));
-        let about = format!("Default: {}", hotkey.default_keys());
+        let about = note(hotkey.key, &format!("Default: {}", hotkey.default_keys()));
         part = part.child(card(p).child(named(hotkey.title, &about, p)).child(button));
     }
     if let Some(error) = &s.refused {
@@ -620,6 +654,24 @@ mod tests {
             w.click(key);
             assert_eq!(w.stored(key), value(default), "{key}");
         }
+        w.close();
+    }
+
+    #[test]
+    fn a_setting_fixed_by_the_config_file_cannot_be_changed_and_says_so() {
+        config::TEST_LOCKED.with(|keys| keys.borrow_mut().extend(["paste_on_select", "theme", "retention_days"]));
+        let mut w = Windows::open("fixed", |db| db.set_setting("theme", "light").unwrap());
+        w.click("paste_on_select");
+        assert_eq!(w.stored("paste_on_select"), None);
+        w.click("theme-dark");
+        assert_eq!(w.stored("theme").as_deref(), Some("light"));
+        w.click("retention-days-30");
+        assert_eq!(w.stored("retention_days"), None);
+        let said = texts(&w.settings).join("\n");
+        assert!(said.contains(config::FIXED_NOTE), "{said}");
+        // What the file leaves alone still changes.
+        w.click("auto_mask_secrets");
+        assert_eq!(w.stored("auto_mask_secrets").as_deref(), Some("1"));
         w.close();
     }
 

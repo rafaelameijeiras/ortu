@@ -14,6 +14,7 @@
 
 mod browse;
 mod capture;
+mod config;
 mod context_menu;
 mod editor;
 mod entry;
@@ -1381,6 +1382,10 @@ fn popup_app(data_dir: PathBuf, db: Arc<ClipboardDB>, setup: Option<fn(&mut Popu
 }
 
 fn main() {
+    if std::env::args().any(|a| a == "--default-conf") {
+        print!("{}", config::default_conf());
+        return;
+    }
     // `--hidden` is what the login entry passes: start in the tray, no window.
     // `--popup` is the installed Tauri app's flag for the popup.
     let arg = std::env::args().skip(1).find(|a| a != "--hidden");
@@ -1407,6 +1412,18 @@ fn main() {
             std::process::exit(1);
         }
     };
+
+    // The config file wins over what Settings stored, and its keys replace the defaults.
+    let config = config::load();
+    for warning in &config.warnings {
+        eprintln!("{warning}");
+    }
+    config.apply(&db);
+    if let Err(e) = db.prune_expired() {
+        eprintln!("cannot apply the history retention: {e}");
+    }
+    config::lock(config.locked());
+    keymap::install(config.keymap);
 
     rune::run_windows(move |_| {
         let setup: fn(&mut Popup, Waker) = |s, waker| {
