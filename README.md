@@ -108,7 +108,8 @@ and the native app use it, so the rules exist once and are tested once.
 - **Password-protected backups:** the backup dialog takes an optional password
   that encrypts the whole file (Argon2id + AES-256-GCM). Entries sealed on one
   machine are opened inside the file and sealed again with the other machine's
-  key when you restore, so the backup travels with the password alone. Details:
+  key when you restore, so the backup travels with the password alone. To read one
+  outside Ortu, use `scripts/open-backup.py`. Details:
   [Configuration](docs/CONFIGURATION.md#password-protected-backups).
 - Image thumbnails on file cards, an About line and, on macOS, a notice when
   the Accessibility permission is missing.
