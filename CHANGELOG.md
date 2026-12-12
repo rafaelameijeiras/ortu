@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-12
+
 ### Changed
 - Native app, import: "Select File" now only picks the file and shows its name. The
   password is asked for afterwards, and only when the file was exported with one, and
