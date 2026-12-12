@@ -32,9 +32,10 @@ impl Passwords {
         Some(self.password.text.as_str()).filter(|t| !t.is_empty())
     }
 
-    /// Whether the two fields agree.
+    /// Whether an export may go ahead: with no password the repeat is hidden and does not count,
+    /// even if something was typed in it before the first field was emptied.
     pub fn match_up(&self) -> bool {
-        self.password.text == self.again.text
+        self.entered().is_none() || self.password.text == self.again.text
     }
 }
 

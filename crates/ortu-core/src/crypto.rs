@@ -238,6 +238,16 @@ mod backup_tests {
     }
 
     #[test]
+    fn a_header_with_a_short_salt_or_no_data_is_refused_without_panicking() {
+        let file = seal_backup("pw", JSON).unwrap();
+        for (field, value) in [("salt", "AAAAAAA="), ("data", ""), ("nonce", "AAAA")] {
+            let mut v: serde_json::Value = serde_json::from_str(&file).unwrap();
+            v[field] = value.into();
+            assert!(open_backup("pw", &v.to_string()).is_err(), "{field}");
+        }
+    }
+
+    #[test]
     fn a_file_from_a_newer_format_is_named_as_such() {
         let file = seal_backup("pw", JSON).unwrap();
         let mut v: serde_json::Value = serde_json::from_str(&file).unwrap();

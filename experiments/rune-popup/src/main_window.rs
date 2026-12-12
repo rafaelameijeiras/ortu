@@ -2375,6 +2375,24 @@ mod tests {
     }
 
     #[test]
+    fn clearing_the_password_after_repeating_it_exports_a_plain_file() {
+        let mut w = two_groups("backup-password-cleared");
+        w.menu("menu-backup");
+        type_in(&mut w, "transfer-password", "ab");
+        type_in(&mut w, "transfer-password-again", "ab");
+        w.click("transfer-password");
+        for _ in 0..2 {
+            w.plain(Key::Backspace);
+        }
+        w.click("transfer-go");
+        let path = w.dir.join("plain-after-clearing.json");
+        w.choose(Some(path.clone()));
+        let written = std::fs::read_to_string(path).unwrap();
+        assert!(!crypto::is_protected_backup(&written) && written.contains("at work"));
+        w.close();
+    }
+
+    #[test]
     fn an_export_without_a_password_stays_plain_json() {
         let mut w = two_groups("backup-no-password");
         w.menu("menu-backup");
