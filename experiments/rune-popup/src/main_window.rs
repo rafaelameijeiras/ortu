@@ -300,8 +300,9 @@ impl Main {
         let Some(Transfer::Backup(groups)) = &self.transfer else { return };
         let groups = groups.clone();
         let password = self.passwords.entered().map(str::to_owned);
+        let dir = self.data_dir.clone();
         let written = self.write_chosen(chosen, "Export successful", |db, path| {
-            db.backup_to_file_with(&path, Some(groups), password.as_deref())
+            db.backup_to_file_with(&path, Some(groups), password.as_deref(), || crypto::get_or_create_key(&dir))
         });
         if written {
             self.close_transfer();

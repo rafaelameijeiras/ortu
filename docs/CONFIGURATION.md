@@ -101,8 +101,15 @@ sensitive if your history contains secrets.
   entries, groups or labels are readable. The key comes from the password with
   **Argon2id** (64 MiB, 3 passes, random salt), and the data is sealed with
   **AES-256-GCM**.
-- It does not depend on the local `.sensitive_key`, so it can be restored on another
-  machine with the password alone.
+- **Sealed entries travel.** Entries sealed with this machine's `.sensitive_key` (masked
+  ones and the secure groups) are opened and written in clear *inside* the encrypted
+  file, and sealed again with the destination's key when you restore. So the backup can
+  be restored on another machine with the password alone. If an entry cannot be opened
+  with this machine's key, the export stops and no file is written.
+- **Without a password it is the opposite:** the sealed entries stay sealed with the
+  local key, so on another machine they cannot be read unless you also copy
+  `.sensitive_key`. A clear secret is never written to an unprotected file. Labels and
+  group names are in clear in such a file.
 - **There is no way to recover a lost password.** Export asks for it twice to avoid
   typing slips.
 - Restoring tells a protected file from a plain one by itself. A missing or wrong

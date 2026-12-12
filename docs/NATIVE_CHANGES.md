@@ -22,7 +22,7 @@ What the native app (`experiments/rune-popup`) does here that the original repos
 ### Password-protected backups
 - The **Export Data** dialog has an optional **Password** (asked twice). With one, the whole backup file is encrypted with a key derived from it (Argon2id) and AES-256-GCM; without one the file is the plain JSON it always was.
 - **Import Data** detects a protected file by itself. Its **Password** field is only needed for those; a missing or wrong password changes nothing and says so. Old plain backups import as before.
-- Works on another machine with the password alone: it does not use the local `.sensitive_key`.
+- Works on another machine with the password alone: sealed entries are opened inside the encrypted file and sealed again with the destination's key. A backup without a password keeps them sealed with the local key, so it needs that key on the other machine.
 - The Tauri app does not change and cannot open a protected file.
 - Code: `crates/ortu-core/src/crypto.rs` (`seal_backup`, `open_backup`), `db.rs` (`backup_to_file_with`, `restore_from_file_with`), `src/transfer.rs`, `main_window.rs`. Format and limits: [Configuration](CONFIGURATION.md#password-protected-backups).
 

@@ -2063,22 +2063,96 @@ impl ClipboardDB {
         path: &std::path::Path,
         groups: Option<Vec<String>>,
     ) -> std::result::Result<(), String> {
-        self.backup_to_file_with(path, groups, None)
+        self.backup_to_file_with(path, groups, None, || Err("no key".to_string()))
     }
 
-    /// As `backup_to_file`; with a password the whole file is encrypted.
+    /// As `backup_to_file`; with a password the whole file is encrypted. Then the entries sealed
+    /// with this machine's key go in clear inside the encrypted file, so that another machine,
+    /// which has another key, can read them after restoring. Without a password they stay as
+    /// they are stored, sealed with this machine's key, and a clear secret is never written.
     pub fn backup_to_file_with(
         &self,
         path: &std::path::Path,
         groups: Option<Vec<String>>,
         password: Option<&str>,
+        key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
     ) -> std::result::Result<(), String> {
         let json = self.get_all_data_json(groups).map_err(|e| e.to_string())?;
         let file = match password {
-            Some(password) => crate::crypto::seal_backup(password, &json)?,
+            Some(password) => {
+                // The password is checked first, so an empty one fails before any secret is opened.
+                if password.is_empty() {
+                    return Err("the password is empty".to_string());
+                }
+                crate::crypto::seal_backup(password, &Self::unsealed(&json, key)?)?
+            }
             None => json,
         };
         std::fs::write(path, file).map_err(|e| e.to_string())
+    }
+
+    /// The backup's JSON with every sealed entry opened, for putting inside an encrypted file.
+    fn unsealed(
+        json: &str,
+        key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
+    ) -> std::result::Result<String, String> {
+        let mut backup: BackupData = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let mut key = Some(key);
+        let mut opened: Option<[u8; 32]> = None;
+        for item in &mut backup.history {
+            if !crate::crypto::is_encrypted(&item.raw_content) {
+                continue;
+            }
+            let k = match (opened, key.take()) {
+                (Some(k), _) => k,
+                (None, Some(get)) => *opened.insert(get()?),
+                (None, None) => unreachable!("the key is read once and kept"),
+            };
+            item.raw_content = crate::crypto::decrypt(&k, &item.raw_content)
+                .map_err(|_| "an encrypted entry cannot be read with this machine's key".to_string())?;
+            item.is_sensitive = true;
+        }
+        serde_json::to_string_pretty(&backup).map_err(|e| e.to_string())
+    }
+
+    /// The backup with the entries that came in clear (from a protected file) sealed with this
+    /// machine's key. In merge mode an entry already here, sealed, is matched by its text and
+    /// label as a plain one would be, and keeps its stored form so that it is not added twice.
+    fn sealed_here(
+        &self,
+        mut backup: BackupData,
+        mode: &str,
+        key: &[u8; 32],
+    ) -> std::result::Result<String, String> {
+        let mut here: Vec<(String, String, String)> = Vec::new();
+        if mode == "merge" {
+            let conn = self.conn.lock().map_err(|_| "database busy".to_string())?;
+            let mut stmt = conn
+                .prepare("SELECT raw_content, IFNULL(description, '') FROM history WHERE raw_content LIKE 'enc:v1:%'")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
+                .map_err(|e| e.to_string())?;
+            for (sealed, label) in rows.filter_map(|r| r.ok()) {
+                if let Ok(clear) = crate::crypto::decrypt(key, &sealed) {
+                    here.push((clear, label, sealed));
+                }
+            }
+        }
+        for item in &mut backup.history {
+            if !(item.is_sensitive && item.content_type == "text" && !crate::crypto::is_encrypted(&item.raw_content)) {
+                continue;
+            }
+            let label = item.description.clone().unwrap_or_default();
+            let same = here.iter().find(|(clear, kept, _)| {
+                *clear == item.raw_content && (kept == &label || label.is_empty() || kept.is_empty())
+            });
+            item.raw_content = match same {
+                Some((_, _, sealed)) => sealed.clone(),
+                None => crate::crypto::encrypt(key, &item.raw_content)?,
+            };
+        }
+        serde_json::to_string(&backup).map_err(|e| e.to_string())
     }
 
     /// Restores a backup file ("merge" or "replace") and encrypts what lands in a secure group.
@@ -2108,10 +2182,19 @@ impl ClipboardDB {
             file
         };
         let backup: BackupData = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+        // A protected file carries its sealed entries in clear, to be sealed again here.
+        let arrives_clear = backup.history.iter().any(|i| {
+            i.is_sensitive && i.content_type == "text" && !crate::crypto::is_encrypted(&i.raw_content)
+        });
         // The key comes first: without it a secure group's entries would be written in clear.
-        let secure = backup.groups.iter().any(|g| g.is_secure)
+        let secure = arrives_clear
+            || backup.groups.iter().any(|g| g.is_secure)
             || (mode != "replace" && !self.secure_groups().map_err(|e| e.to_string())?.is_empty());
         let key = secure.then(key).transpose()?;
+        let json = match &key {
+            Some(key) if arrives_clear => self.sealed_here(backup, mode, key)?,
+            _ => json,
+        };
         self.restore_from_json(&json, mode).map_err(|e| e.to_string())?;
         match key {
             Some(key) => self.seal_secure_items(&key).map_err(|e| e.to_string()),
@@ -2834,7 +2917,7 @@ mod tests {
         db.set_item_sensitive(id, true, || Ok([7; 32])).unwrap();
         db.create_group("Work".into()).unwrap();
         let file = dir.join("protected.json");
-        db.backup_to_file_with(&file, Some(vec![]), Some("open sesame")).unwrap();
+        db.backup_to_file_with(&file, Some(vec![]), Some("open sesame"), || Ok([7; 32])).unwrap();
         let written = std::fs::read_to_string(&file).unwrap();
         assert!(crate::crypto::is_protected_backup(&written));
         assert!(!written.contains("alpha-clear") && !written.contains("Work") && !written.contains("hunter2"));
@@ -2849,11 +2932,99 @@ mod tests {
     }
 
     #[test]
+    fn a_protected_backup_carries_the_encrypted_entries_to_another_machine() {
+        let (dir, db) = on_disk("portable-a");
+        let id = db.insert_item("hunter2".into(), None).unwrap();
+        db.set_item_sensitive(id, true, || Ok([7; 32])).unwrap();
+        let file = dir.join("protected.json");
+        db.backup_to_file_with(&file, Some(vec![]), Some("pw"), || Ok([7; 32])).unwrap();
+        let (other_dir, other) = on_disk("portable-b");
+        other.restore_from_file_with(&file, "merge", || Ok([9; 32]), Some("pw")).unwrap();
+        let arrived = listed(&other, None);
+        assert_eq!(arrived.len(), 1);
+        let kept = stored(&other, arrived[0]);
+        assert!(crate::crypto::is_encrypted(&kept));
+        // Sealed again with the key of the machine it landed on, so it reads there.
+        assert_eq!(crate::crypto::decrypt(&[9; 32], &kept).as_deref(), Ok("hunter2"));
+        drop((db, other));
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(other_dir).unwrap();
+    }
+
+    #[test]
+    fn restoring_a_protected_backup_on_the_same_machine_does_not_duplicate_encrypted_entries() {
+        let (dir, db) = on_disk("portable-same");
+        let id = db.insert_item("hunter2".into(), None).unwrap();
+        db.set_item_sensitive(id, true, || Ok([7; 32])).unwrap();
+        db.insert_item("plain".into(), None).unwrap();
+        let file = dir.join("protected.json");
+        db.backup_to_file_with(&file, Some(vec![]), Some("pw"), || Ok([7; 32])).unwrap();
+        for _ in 0..2 {
+            db.restore_from_file_with(&file, "merge", || Ok([7; 32]), Some("pw")).unwrap();
+        }
+        let ids = listed(&db, None);
+        assert_eq!(ids.len(), 2);
+        let sealed: Vec<String> = ids.iter().map(|id| stored(&db, *id)).filter(|c| crate::crypto::is_encrypted(c)).collect();
+        assert_eq!(sealed.len(), 1);
+        assert_eq!(crate::crypto::decrypt(&[7; 32], &sealed[0]).as_deref(), Ok("hunter2"));
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_secure_group_travels_in_a_protected_backup_and_stays_secure() {
+        let (dir, db) = on_disk("portable-secure");
+        secured(&db, "zebrafish-quartz", "bank");
+        let file = dir.join("protected.json");
+        db.backup_to_file_with(&file, Some(vec![]), Some("pw"), || Ok(KEY)).unwrap();
+        let written = std::fs::read_to_string(&file).unwrap();
+        assert!(!written.contains("zebrafish") && !written.contains("Safe") && !written.contains("bank"));
+        let (other_dir, other) = on_disk("portable-secure-b");
+        other.restore_from_file_with(&file, "merge", || Ok([9; 32]), Some("pw")).unwrap();
+        let inside = listed(&other, Some("category:Safe"));
+        assert_eq!(inside.len(), 1);
+        assert_eq!(crate::crypto::decrypt(&[9; 32], &stored(&other, inside[0])).as_deref(), Ok("zebrafish-quartz"));
+        assert_eq!(other.secure_groups().unwrap(), ["Safe"]);
+        drop((db, other));
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(other_dir).unwrap();
+    }
+
+    #[test]
+    fn an_entry_that_this_key_cannot_open_stops_a_protected_backup_before_a_file_is_written() {
+        let (dir, db) = on_disk("portable-wrong-key");
+        let id = db.insert_item("hunter2".into(), None).unwrap();
+        db.set_item_sensitive(id, true, || Ok([7; 32])).unwrap();
+        let file = dir.join("protected.json");
+        let failed = db.backup_to_file_with(&file, Some(vec![]), Some("pw"), || Ok([1; 32]));
+        assert_eq!(failed, Err("an encrypted entry cannot be read with this machine's key".to_string()));
+        assert!(!file.exists());
+        // Without a password nothing is opened, so the same backup still works.
+        db.backup_to_file_with(&file, Some(vec![]), None, || panic!("no key needed")).unwrap();
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_protected_backup_with_nothing_encrypted_never_asks_for_a_key() {
+        let (dir, db) = on_disk("portable-no-key");
+        db.insert_item("plain".into(), None).unwrap();
+        let file = dir.join("protected.json");
+        db.backup_to_file_with(&file, Some(vec![]), Some("pw"), || panic!("no key needed")).unwrap();
+        let (other_dir, other) = on_disk("portable-no-key-b");
+        other.restore_from_file_with(&file, "merge", || panic!("no key needed"), Some("pw")).unwrap();
+        assert_eq!(contents(&other), ["plain"]);
+        drop((db, other));
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(other_dir).unwrap();
+    }
+
+    #[test]
     fn a_protected_backup_with_no_or_a_wrong_password_changes_nothing() {
         let (dir, db) = on_disk("restore-password");
         db.insert_item("alpha".into(), None).unwrap();
         let file = dir.join("protected.json");
-        db.backup_to_file_with(&file, Some(vec![]), Some("right")).unwrap();
+        db.backup_to_file_with(&file, Some(vec![]), Some("right"), || Ok([7; 32])).unwrap();
         db.insert_item("mine".into(), None).unwrap();
         let before = contents(&db);
         let no_key = || -> Result<[u8; 32], String> { panic!("the key is not needed before the password") };
@@ -2876,11 +3047,11 @@ mod tests {
         let (dir, db) = on_disk("restore-plain-password");
         db.insert_item("alpha".into(), None).unwrap();
         let file = dir.join("plain.json");
-        db.backup_to_file_with(&file, Some(vec![]), None).unwrap();
+        db.backup_to_file_with(&file, Some(vec![]), None, || panic!("no key needed")).unwrap();
         assert!(!crate::crypto::is_protected_backup(&std::fs::read_to_string(&file).unwrap()));
         db.restore_from_file_with(&file, "replace", || Ok([7; 32]), Some("unneeded")).unwrap();
         assert_eq!(contents(&db), ["alpha"]);
-        assert_eq!(db.backup_to_file_with(&file, Some(vec![]), Some("")), Err("the password is empty".to_string()));
+        assert_eq!(db.backup_to_file_with(&file, Some(vec![]), Some(""), || panic!("no key needed")), Err("the password is empty".to_string()));
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
     }
