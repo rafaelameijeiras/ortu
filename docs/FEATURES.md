@@ -93,7 +93,8 @@ Pinned items and items in a user group are **always** kept. See
 
 ## Backup, restore & export
 
-- **JSON backup/restore** (merge or replace).
+- **JSON backup/restore** (merge or replace). In the native app a backup can be
+  protected with a password, which encrypts the whole file.
 - **Plain-text export** of a single group or the whole history.
 - **Group import** from a text file.
 

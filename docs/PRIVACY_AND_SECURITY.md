@@ -38,7 +38,9 @@ you explicitly export it.
   malware running as you.
 - ⚠️ Non-sensitive history is stored in plaintext in SQLite by design (for
   search/preview). Use retention settings if you don't want it kept.
-- ⚠️ **Backups and text exports are not encrypted.** Treat exported files as
+- ⚠️ **Backups and text exports are not encrypted** unless you set a password when
+  exporting a backup in the native app (Argon2id + AES-256-GCM, see
+  [Configuration](CONFIGURATION.md#password-protected-backups)). Treat the others as
   sensitive.
 
 ## Reducing what's stored

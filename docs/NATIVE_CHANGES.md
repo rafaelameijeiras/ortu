@@ -19,6 +19,13 @@ What the native app (`experiments/rune-popup`) does here that the original repos
 - Hidden on Linux, where the compositor binds the keys and runs `ortu --show`.
 - Code: `prefs.rs` (`HOTKEYS`), `settings.rs`, `Popup::register_hotkeys` in `main.rs`.
 
+### Password-protected backups
+- The **Export Data** dialog has an optional **Password** (asked twice). With one, the whole backup file is encrypted with a key derived from it (Argon2id) and AES-256-GCM; without one the file is the plain JSON it always was.
+- **Import Data** detects a protected file by itself. Its **Password** field is only needed for those; a missing or wrong password changes nothing and says so. Old plain backups import as before.
+- Works on another machine with the password alone: it does not use the local `.sensitive_key`.
+- The Tauri app does not change and cannot open a protected file.
+- Code: `crates/ortu-core/src/crypto.rs` (`seal_backup`, `open_backup`), `db.rs` (`backup_to_file_with`, `restore_from_file_with`), `src/transfer.rs`, `main_window.rs`. Format and limits: [Configuration](CONFIGURATION.md#password-protected-backups).
+
 ### Popup position and size
 - **Opens centered** (Settings → Popup → *Center on open*, on by default). Can be dragged by the top bar. The position is not remembered while centering is on.
 - **Size** (Settings → Popup → *Size*, 100–200 %) scales text, icons and rows together, for high-resolution screens. It only applies to the popup. The window is resized only when the scale changes, so it keeps the size it was left at.
@@ -32,7 +39,7 @@ What the native app (`experiments/rune-popup`) does here that the original repos
 | Entry menu | tested | not tested | not tested |
 | Shortcut settings | tested | not tested | hidden (compositor) |
 | Center / drag / scale | tested | centering is AppKit's `center`; not tested | centering is ignored on Wayland (the compositor places it, e.g. a niri window rule); not tested |
-| Close with the shortcut again | partly (below) | not tested | not applicable |
+| Close with the shortcut again | partly (below) | not tested | `ortu --popup` again closes it |
 
 Known limit on Windows: if `Alt+Shift` stay held and only the letter is tapped again, the popup does not close and the letter is typed into the search. Releasing the keys and pressing again closes it. (The window does not see a modifier that was held while it opened; it asks Windows for the held modifiers, which did not fix this case.)
 

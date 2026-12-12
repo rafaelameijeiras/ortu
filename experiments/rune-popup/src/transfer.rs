@@ -1,9 +1,9 @@
 //! The app's "Export Data" and "Import Data" dialogs, and what its file dialogs ask for.
 
 use rune::tok;
-use rune::{Color, El, FileDialogOptions, ScrollSpec, Tx, col, el, row, text};
+use rune::{Color, El, FileDialogOptions, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
-use crate::editor::dialog;
+use crate::editor::{boxed, dialog};
 use crate::palette::Palette;
 use crate::ui::{rule, small};
 
@@ -14,9 +14,34 @@ pub enum Transfer {
     Restore { replace: bool },
 }
 
+/// The password fields of the dialogs. Both are masked, and a new set is made each time a dialog
+/// opens or closes, so a password is not kept.
+pub struct Passwords {
+    pub password: TextEdit,
+    /// Asked again when exporting, so a typing slip does not lock a backup for good.
+    pub again: TextEdit,
+}
+
+impl Passwords {
+    pub fn new() -> Passwords {
+        Passwords { password: TextEdit::new("").secure(), again: TextEdit::new("").secure() }
+    }
+
+    /// The password typed, if any: an empty field means none.
+    pub fn entered(&self) -> Option<&str> {
+        Some(self.password.text.as_str()).filter(|t| !t.is_empty())
+    }
+
+    /// Whether the two fields agree.
+    pub fn match_up(&self) -> bool {
+        self.password.text == self.again.text
+    }
+}
+
 /// A window that can show these dialogs.
 pub trait Transfers: 'static {
     fn transfer(&mut self) -> &mut Option<Transfer>;
+    fn passwords(&mut self) -> &mut Passwords;
     fn close_transfer(&mut self);
     /// Asks for the file to write or to read.
     fn choose_file(&mut self, tx: &mut Tx);
@@ -55,7 +80,29 @@ fn choice(key: String, words: String, under: Option<&'static str>, on: bool, rou
         .child(label)
 }
 
-pub fn view<S: Transfers>(open: &Transfer, groups: &[String], p: Palette) -> El {
+/// A masked field with its caption.
+fn secret<S: Transfers>(
+    edit: &TextEdit,
+    key: &'static str,
+    caption: &'static str,
+    pick: fn(&mut Passwords) -> &mut TextEdit,
+    p: &Palette,
+) -> El {
+    let field = text_input(edit, tok::TextStyle::new(13.0, 400.0).lh(22.0))
+        .key(key)
+        .label(caption)
+        .w_full()
+        .color(p.fg.alpha(0.85))
+        .caret(p.fg, p.accent.alpha(0.3))
+        .on_edit(move |s: &mut S| pick(s.passwords()));
+    col()
+        .w_full()
+        .gap(4.0)
+        .child(text(caption).font(small(11.0, 500.0)).color(p.fg.alpha(0.5)))
+        .child(boxed(p).child(field))
+}
+
+pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwords, p: Palette) -> El {
     let (heading, go) = match open {
         Transfer::Backup(_) => ("Export Data", "Export"),
         Transfer::Restore { .. } => ("Import Data", "Select File"),
@@ -114,10 +161,31 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], p: Palette) -> El 
                 .on_press_tx(|s: &mut S, _| s.close_transfer()),
         )
         .child(button("transfer-go", go, p.on_accent, p.accent).on_press_tx(|s: &mut S, tx| s.choose_file(tx)));
-    let panel = col()
-        .child(text(heading).font(tok::TextStyle::new(14.0, 600.0)).color(p.fg))
-        .child(choices)
-        .child(footer);
+    let mut panel = col().child(text(heading).font(tok::TextStyle::new(14.0, 600.0)).color(p.fg)).child(choices);
+    match open {
+        Transfer::Backup(_) => {
+            panel = panel.child(secret::<S>(&passwords.password, "transfer-password", "Password (optional)", |w| &mut w.password, &p));
+            if passwords.entered().is_some() {
+                panel = panel.child(secret::<S>(&passwords.again, "transfer-password-again", "Repeat password", |w| &mut w.again, &p));
+            }
+            let hint = if passwords.entered().is_some() {
+                "The file is encrypted. Without this password it cannot be restored."
+            } else {
+                "Leave it empty to write a plain file."
+            };
+            panel = panel.child(text(hint).font(small(10.0, 400.0)).color(p.fg.alpha(0.35)));
+        }
+        Transfer::Restore { .. } => {
+            panel = panel.child(secret::<S>(
+                &passwords.password,
+                "transfer-password",
+                "Password (only for a protected backup)",
+                |w| &mut w.password,
+                &p,
+            ));
+        }
+    }
+    let panel = panel.child(footer);
     // As in the app, a click outside leaves it open.
     dialog::<S>("transfer", panel, 380.0, &p, |_| {})
 }

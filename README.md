@@ -181,7 +181,7 @@ Version by version details are in the [changelog](CHANGELOG.md).
 - ⌨️ **Customizable global shortcuts** — rebind the global hotkeys in Settings, with one-click restore-to-defaults.
 - 🎨 **Themes** — light, dark, or follow system.
 - 🧹 **Flexible history retention** — clear on reboot (default), keep forever, or age/count limits. Pinned & grouped items are always kept.
-- 💾 **Backup & restore** — JSON backup/restore and plain-text export.
+- 💾 **Backup & restore** — JSON backup/restore, optionally protected with a password (native app), and plain-text export.
 - 🔄 **Update notices** — Ortu tells you when a new release lands, in both the main window and the popup, and links straight to the installer for your platform.
 - 🪶 **Lightweight & native** — no bundled browser; a single small binary per platform.
 

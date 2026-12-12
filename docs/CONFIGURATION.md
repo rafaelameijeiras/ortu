@@ -88,9 +88,27 @@ Inside that directory:
 - **Restore** supports **merge** (keep existing, add new) or **replace**
   (clear, then import).
 - **Export** writes plain text for a single group or the whole history.
+- **Password (native app).** The backup dialog has an optional password. With one, the
+  whole file is encrypted (see below); the import dialog asks for it only when the file
+  needs it.
 
-Backups and text exports are **not encrypted** — treat exported files as
+Backups made without a password and text exports are **not encrypted** — treat them as
 sensitive if your history contains secrets.
+
+### Password-protected backups
+
+- The file stays `.json`, but holds only a small header and the encrypted data: no
+  entries, groups or labels are readable. The key comes from the password with
+  **Argon2id** (64 MiB, 3 passes, random salt), and the data is sealed with
+  **AES-256-GCM**.
+- It does not depend on the local `.sensitive_key`, so it can be restored on another
+  machine with the password alone.
+- **There is no way to recover a lost password.** Export asks for it twice to avoid
+  typing slips.
+- Restoring tells a protected file from a plain one by itself. A missing or wrong
+  password changes nothing. A file asking for settings beyond what the app accepts
+  (memory above 256 MiB, for example) is refused before any work is done.
+- The Tauri front end cannot open these files; use the native app.
 
 ## Autostart & updates
 
