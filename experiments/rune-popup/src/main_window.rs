@@ -774,6 +774,8 @@ impl Main {
             Action::Stack => self.queue(),
             Action::File => self.open_picker(),
             Action::Settings => self.open_settings(),
+            // This is the main window already.
+            Action::Main => {}
             Action::PickMove(to) => {
                 if let Some(picker) = &mut self.picker {
                     picker.move_by(&self.list, to, tx);
@@ -815,7 +817,8 @@ impl Transfers for Main {
         match self.transfer {
             Some(Transfer::Backup(..)) => {
                 if !self.passwords.match_up() {
-                    self.notify("The passwords do not match");
+                    // Said in the dialog, under the field that has to be fixed.
+                    self.passwords.mismatch = true;
                     return;
                 }
                 let name = format!("ortu_backup_{}.json", Utc::now().format("%Y-%m-%d"));
@@ -2478,7 +2481,10 @@ mod tests {
         type_in(&mut w, "transfer-password-again", "open sesamo");
         w.click("transfer-go");
         assert!(w.asked().is_none());
+        // Said in the dialog, under the repeat field, and gone once something is typed.
         assert!(w.shows("The passwords do not match") && w.shows("Export Data"));
+        type_in(&mut w, "transfer-password-again", "!");
+        assert!(!w.shows("The passwords do not match"));
         w.close();
     }
 

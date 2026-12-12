@@ -72,6 +72,8 @@ pub enum Action {
     ToggleSize,
     /// Open the settings window.
     Settings,
+    /// Open the main window.
+    Main,
     /// Open or close the groups dialog of the main window.
     ManageGroups,
     PickMove(Move),
@@ -115,6 +117,9 @@ pub fn action(ev: &KeyEvent, cx: Context) -> Option<Action> {
     }
     if chord == Some(',') {
         return Some(Action::Settings);
+    }
+    if chord == Some('.') {
+        return Some(Action::Main);
     }
     match cx.mode {
         // The rest is typed into the picker's field.
@@ -195,7 +200,7 @@ pub fn main_action(ev: &KeyEvent, cx: Context) -> Option<Action> {
         }
     }
     match action(ev, Context { in_group: false, ..cx }) {
-        Some(Action::Filter(_) | Action::ResetSize | Action::ToggleSize) => None,
+        Some(Action::Filter(_) | Action::ResetSize | Action::ToggleSize | Action::Main) => None,
         other => other,
     }
 }
@@ -530,6 +535,17 @@ mod tests {
         }
         assert_eq!(press(Key::Command(','), command(), LIST), Some(Action::Settings));
         assert_eq!(press(Key::Text(",".into()), none(), LIST), None);
+    }
+
+    #[test]
+    fn command_dot_opens_the_main_window_from_every_mode_of_the_popup_only() {
+        for mode in [Mode::List, Mode::Preview, Mode::Confirm, Mode::Picker] {
+            assert_eq!(chord('.', Context { mode, ..LIST }), Some(Action::Main));
+        }
+        assert_eq!(press(Key::Command('.'), command(), LIST), Some(Action::Main));
+        assert_eq!(press(Key::Text(".".into()), none(), LIST), None);
+        // The main window is already that window: it leaves the key alone.
+        assert_eq!(main_action(&KeyEvent { key: Key::Command('.'), mods: command() }, LIST), None);
     }
 
     #[test]

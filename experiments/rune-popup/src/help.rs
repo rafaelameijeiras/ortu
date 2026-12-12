@@ -35,6 +35,7 @@ const SECTIONS: &[(&str, &[Row])] = &[
             (All, "{mod}+M", "Maximise, and back to your size"),
             (All, "{mod}+0", "Restore the default window size"),
             (All, "{mod}+,", "Settings and help"),
+            (All, "{mod}+.", "Open the main window (from the popup)"),
             (All, "Backspace (empty search)", "Leave the open group"),
             (All, "Esc", "Leave the open group, or hide the popup"),
             (All, "Card buttons", "Add to the paste stack, pin, save to a group, the menu"),
@@ -209,11 +210,11 @@ mod tests {
     #[test]
     fn keys_are_written_for_the_system_in_use() {
         let (mac, linux) = (keys(true), keys(false));
-        for key in ["Cmd+C", "Cmd+,", "Cmd+Ctrl+V", "Cmd+Ctrl+B", "Cmd+Ctrl+C", "Cmd+Backspace"] {
+        for key in ["Cmd+C", "Cmd+,", "Cmd+.", "Cmd+Ctrl+V", "Cmd+Ctrl+B", "Cmd+Ctrl+C", "Cmd+Backspace"] {
             assert!(mac.contains(key), "{key}");
         }
         assert!(!mac.contains("--paste-next") && !mac.contains("{mod}"));
-        for key in ["Ctrl+C", "Ctrl+,", "--show", "--paste-next", "--copy-stack", "--settings", "--main", "/pattern/", "category:"] {
+        for key in ["Ctrl+C", "Ctrl+,", "Ctrl+.", "--show", "--paste-next", "--copy-stack", "--settings", "--main", "/pattern/", "category:"] {
             assert!(linux.contains(key), "{key}");
         }
         assert!(!linux.contains("Cmd") && !linux.contains("{mod}"));

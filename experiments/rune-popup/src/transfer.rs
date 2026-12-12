@@ -31,11 +31,13 @@ pub struct Passwords {
     pub password: TextEdit,
     /// Asked again when exporting, so a typing slip does not lock a backup for good.
     pub again: TextEdit,
+    /// Set when an export was refused because the two differ; cleared by the next edit.
+    pub mismatch: bool,
 }
 
 impl Passwords {
     pub fn new() -> Passwords {
-        Passwords { password: TextEdit::new("").secure(), again: TextEdit::new("").secure() }
+        Passwords { password: TextEdit::new("").secure(), again: TextEdit::new("").secure(), mismatch: false }
     }
 
     /// The password typed, if any: an empty field means none.
@@ -114,7 +116,10 @@ fn secret<S: Transfers>(
         .color(ink)
         .caret(p.fg, p.accent.alpha(0.3))
         .disabled(!usable)
-        .on_edit(move |s: &mut S| pick(s.passwords()));
+        .on_edit(move |s: &mut S| {
+            s.passwords().mismatch = false;
+            pick(s.passwords())
+        });
     let shown = edit.is_revealed();
     let (drawing, name) = if shown { (&icons::EYE_OFF, "Hide password") } else { (&icons::EYE, "Show password") };
     let eye = icon_button(format!("{key}-eye"), drawing, name, p.fg.alpha(if usable { 0.5 } else { 0.2 }), Color::TRANSPARENT)
@@ -223,6 +228,9 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
                 |w| &mut w.again,
                 &p,
             ));
+            if passwords.mismatch {
+                panel = panel.child(text("The passwords do not match").font(small(11.0, 500.0)).color(p.danger));
+            }
             let hint = if passwords.entered().is_some() {
                 "The file is encrypted. Without this password it cannot be restored."
             } else {

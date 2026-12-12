@@ -621,6 +621,7 @@ impl Popup {
             Action::ResetSize => self.reset_size(tx),
             Action::ToggleSize => self.toggle_size(tx),
             Action::Settings => self.show_settings(tx),
+            Action::Main => self.show_main(tx),
             Action::PickMove(to) => self.move_pick(to, tx),
             Action::Pick => self.pick_selected(tx),
             Action::ClosePicker => self.close_picker(),
@@ -630,6 +631,12 @@ impl Popup {
             Action::File | Action::ManageGroups | Action::Ignore => {}
         }
         true
+    }
+
+    /// Opens the main window from the popup, which gets out of the way.
+    fn show_main(&mut self, tx: &mut Tx) {
+        self.open_main();
+        tx.close_window();
     }
 
     /// Opens the settings from the popup, which gets out of the way.
@@ -2130,6 +2137,15 @@ mod tests {
             assert_eq!(window.as_deref(), Some(settings::WINDOW), "{name}");
             finish(dir, db, rt);
         }
+    }
+
+    #[test]
+    fn command_dot_opens_the_main_window_from_the_popup() {
+        let (dir, db, mut rt) = start("main-dot", |_| {});
+        assert!(rt.state.main.is_none());
+        ctrl(&mut rt, '.');
+        assert!(rt.state.main.as_ref().is_some_and(|w| !w.is_closed()));
+        finish(dir, db, rt);
     }
 
     #[test]

@@ -26,6 +26,8 @@ pub struct Palette {
     pub highlight: Color,
     /// The mark of pinned entries.
     pub pinned: Color,
+    /// An error shown in a dialog.
+    pub danger: Color,
     /// The hint in an empty text field.
     pub placeholder: Color,
     /// Dims the popup behind a dialog.
@@ -62,6 +64,7 @@ pub fn palette(dark: bool, chosen: Option<[u8; 3]>) -> Palette {
         on_accent: color(if black { "#000000" } else { "#ffffff" }),
         highlight: color(written.as_deref().unwrap_or(HIGHLIGHT)),
         pinned: color("#fbbf24"),
+        danger: color(if dark { "#f87171" } else { "#dc2626" }),
         placeholder: color("#9ca3af"),
         scrim: color("#000000").alpha(0.7),
     }

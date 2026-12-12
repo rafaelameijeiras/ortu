@@ -16,11 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   typed, so the dialog no longer changes size at the first letter.
 
 ### Added
+- Native app: `Cmd+.` (`Ctrl+.`) opens the main window from the popup, next to `Cmd+,` for the
+  settings. It is listed in the help.
 - Native app, export: a "Not in a group" choice writes only the entries that are in no group,
   alone or together with ticked groups.
 - Native app: an eye on every password field shows or hides what was typed.
 
 ### Fixed
+- Native app, export: "The passwords do not match" is now shown in red under the repeat
+  field, not as a notice at the edge of the window, and goes away when you type.
 - Native app: a password field drew a block of dots at the first letter; it now draws one
   dot per letter.
 
