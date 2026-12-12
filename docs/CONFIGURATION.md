@@ -60,6 +60,22 @@ with a one-click **Restore defaults**. They're persisted as Tauri accelerator
 strings under `shortcut_open_popup`, `shortcut_copy_stack`, and
 `shortcut_paste_stack`. Full list & defaults: [SHORTCUTS.md](SHORTCUTS.md).
 
+In the native app the same three keys are read and written, so both apps share the
+choice. Settings → **Global shortcuts**: click one and type the new keys; `Esc`
+cancels, and a key already used by another action or taken by another application is
+refused and the previous one is kept. On Linux the section is hidden, because the
+compositor binds the keys and runs `ortu --popup`, `--paste-next` or `--copy-stack`.
+
+## Popup (native app)
+
+- **Center on open** (on by default): the popup opens in the middle of the screen. The
+  position is not remembered while it is on. Wayland compositors place windows
+  themselves, so on niri use a window rule instead (see the README).
+- **Size** (100–200 %): scales text, icons and rows together. It applies to the popup
+  only. The window is resized only when the scale changes, so it keeps the size it was
+  left at; `Ctrl+0` restores the default.
+- The main and settings windows open centered when created.
+
 ## Storage locations
 
 Ortu stores everything under the OS app-data directory for identifier

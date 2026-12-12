@@ -91,6 +91,10 @@ Pinned items and items in a user group are **always** kept. See
   lazily created on first use for a lighter footprint.
 - **Settings page** — appearance, privacy, retention, and shortcut customization.
 
+- **Entry menu** (native app) — one menu with every action of an entry; right click,
+  `⋮`, `Ctrl+Enter` or `Shift+F10`.
+- **Popup size and position** (native app) — a 100–200 % scale and opening centered.
+
 ## Backup, restore & export
 
 - **JSON backup/restore** (merge or replace). In the native app a backup can be

@@ -99,6 +99,17 @@ and the native app use it, so the rules exist once and are tested once.
   secure, delete), manual entries, editing, masking and revealing, "Copy as",
   snippets, backup, restore (merge or replace), export, and `Ctrl+M` / `Cmd+M`
   to maximise.
+- An **entry menu** with every action of an entry (paste, copy, Copy as, preview,
+  edit, pin, stack, group, mask, delete): right click, the `⋮` button,
+  `Ctrl+Enter` / `Cmd+Enter`, `Shift+F10` or the Menu key.
+- **Rebindable global shortcuts** in Settings, a **popup size** of 100–200 % and
+  an option to open the popup centered. Asking for the popup while it is open
+  closes it, so the same shortcut or `ortu --popup` toggles it.
+- **Password-protected backups:** the backup dialog takes an optional password
+  that encrypts the whole file (Argon2id + AES-256-GCM). Entries sealed on one
+  machine are opened inside the file and sealed again with the other machine's
+  key when you restore, so the backup travels with the password alone. Details:
+  [Configuration](docs/CONFIGURATION.md#password-protected-backups).
 - Image thumbnails on file cards, an About line and, on macOS, a notice when
   the Accessibility permission is missing.
 - Settings and a help page, tray icon with pause and capture, on Linux Wayland
@@ -131,7 +142,8 @@ Based on upstream commit
 | Single instance on Windows | Disabled | Enabled |
 | Searching descriptions | Missed by fuzzy matching and type filters | Matched everywhere |
 | Popup navigation | Arrow keys | Also `Ctrl+J` / `Ctrl+K`, `PageUp` / `PageDown`, `Home` / `End` |
-| Long entries | Preview on mouse hover in the popup | Also a full preview of text and images, with zoom, with `Ctrl+L` or right click |
+| Long entries | Preview on mouse hover in the popup | Also a full preview of text and images, with zoom, with `Ctrl+L` or from the entry menu |
+| Right click on an entry | Opens the preview (popup) | Opens the entry menu with every action (native app); the preview stays on `Ctrl+L` |
 | Deleting a pinned or grouped entry | Immediate | Asks first |
 | History across reboots | Cleared by default | Kept by default |
 | Max items limit | Applied at startup, hourly and on change | Also on every capture |
@@ -154,7 +166,8 @@ Based on upstream commit
 | Popup on Linux Wayland | Could render see-through | Opaque window |
 | Copying from the popup without pasting | Only with a setting | `Ctrl+C` |
 | Masked, deleted and edited text | Stays readable inside the database file | Removed from it |
-| Popup size | Fixed | Resizable and remembered; `Ctrl+0` restores it |
+| Popup size | Fixed | Resizable and remembered; `Ctrl+0` restores it; a 100–200 % scale (native app) and opening centered |
+| Backups | Plain JSON | Optional password that encrypts the whole file, native app |
 | Saving an image | Image and entry saved separately | Saved together |
 | Idle CPU with an image copied | Re-read several times a second (macOS aside) | Read only when the clipboard changes |
 | Sidebar labels | Centred | Aligned with their icons |
@@ -182,6 +195,7 @@ Version by version details are in the [changelog](CHANGELOG.md).
 - 🎨 **Themes** — light, dark, or follow system.
 - 🧹 **Flexible history retention** — clear on reboot (default), keep forever, or age/count limits. Pinned & grouped items are always kept.
 - 💾 **Backup & restore** — JSON backup/restore, optionally protected with a password (native app), and plain-text export.
+- 🧾 **Entry menu** — every action of an entry in one menu: right click, `⋮`, `Ctrl+Enter` or `Shift+F10` (native app).
 - 🔄 **Update notices** — Ortu tells you when a new release lands, in both the main window and the popup, and links straight to the installer for your platform.
 - 🪶 **Lightweight & native** — no bundled browser; a single small binary per platform.
 
@@ -279,6 +293,7 @@ documented in the **[Code Signing Policy](docs/CODE_SIGNING_POLICY.md)**.
 | Pin / unpin | `⌘P` | `Ctrl+P` |
 | Add to group | `⌘C` | `Ctrl+C` |
 | Add selected item to stack | `⌘S` | `Ctrl+S` |
+| Open the entry menu (native app) | `⌘↵` | `Ctrl+Enter`, `Shift+F10` |
 
 Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCUTS.md](docs/SHORTCUTS.md)**.
 
@@ -288,6 +303,9 @@ Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCU
 |---------|--------|
 | `ortu` | Show the main window |
 | `ortu --popup` | Open or close the quick popup (starts Ortu if needed) |
+| `ortu --paste-next` / `ortu --copy-stack` | Paste the next item of the stack / copy the selection to it (native app) |
+| `ortu --main` / `ortu --settings` | Open the main window / the settings (native app) |
+| `ortu --hidden` | Start in the tray with no window, as the login entry does (native app) |
 
 The popup can be resized and reopens at that size; `Ctrl+0` (`⌘0`) restores the default. On niri it needs the window rule below to stay floating.
 

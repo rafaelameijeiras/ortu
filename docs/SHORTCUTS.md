@@ -58,7 +58,7 @@ Bindings are validated as Tauri accelerator strings (e.g.
 | Jump a page / to the ends | `PageUp` / `PageDown`, `Home` / `End` |
 | Preview the whole text | `⌘`/`Ctrl` + `L` |
 | Open the entry menu (native app) | right click, `⋮`, `⌘`/`Ctrl` + `Enter`, `Shift+F10` or the Menu key |
-| Close the popup | `Esc`, or the open-popup shortcut again (Windows, native app) |
+| Close the popup | `Esc`, or the open-popup shortcut again (native app: Windows, and `ortu --popup` on Linux) |
 | Quick copy by position | `⌘`/`Ctrl` + `1`–`9` |
 | Restore the default popup size | `⌘`/`Ctrl` + `0` |
 
