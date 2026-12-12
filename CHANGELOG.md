@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-12
+
+First release of the native app (Rust UI on [Rune](https://github.com/anomalyco/rune)
+over the shared `ortu-core` crate), which replaces the Tauri front end as the main
+build of this fork. The Tauri app is not changed. The macOS binary is published
+separately once it has been built and tried; until then macOS has no prebuilt file.
+
+### Added
+- The native app: one process and no web view, with the popup, the main window, the
+  settings and the tray. What it covers is listed in the README under
+  "Native rewrite".
+- Installers: `install.sh` (Linux x86_64, macOS Apple silicon) and `install.ps1`
+  (Windows 10/11), both fed by the rolling `native` release.
+- An entry menu with every action of an entry: right click, the `⋮` button,
+  `Ctrl+Enter` / `⌘↵`, `Shift+F10` or the Menu key.
+- Settings → Global shortcuts: rebind the three global hotkeys (the same keys the
+  Tauri app uses).
+- Popup size (100–200 %) and opening centered; the main and settings windows also
+  open centered.
+- Backups with a password: the export dialog asks for an optional password that
+  encrypts the whole file (Argon2id and AES-256-GCM). Entries sealed on one machine
+  travel inside the file and are sealed again with the other machine's key when it is
+  restored. Without a password a backup never holds a clear secret.
+- `scripts/open-backup.py` opens a protected backup outside the app.
+- Window rules for the popup, the main window and the settings on niri
+  (README and `docs/INSTALL_NATIVE.md`).
+
+### Changed
+- Right click on an entry opens its menu instead of the preview; the preview stays on
+  `Ctrl+L` and in the menu.
+- Asking for the popup while it is open closes it, also with `ortu --popup` on Linux.
+- The README and the install guide describe the native app first.
+
 ## [2.2.4] - 2026-12-07
 
 ### Security
@@ -245,6 +278,7 @@ Major release focused on capability, privacy, and performance.
 - Initial public release: text clipboard history, pinning, quick-access popup,
   snippets, backup/restore, local SQLite storage.
 
+[2.3.0]: https://github.com/rafaelameijeiras/ortu/releases/tag/v2.3.0
 [2.1.0]: https://github.com/abhijith-p-subash/ortu/releases/tag/v2.1.0
 [2.0.2]: https://github.com/abhijith-p-subash/ortu/releases/tag/v2.0.2
 [2.0.1]: https://github.com/abhijith-p-subash/ortu/releases/tag/v2.0.1
