@@ -2144,9 +2144,15 @@ impl ClipboardDB {
                 continue;
             }
             let label = item.description.clone().unwrap_or_default();
-            let same = here.iter().find(|(clear, kept, _)| {
-                *clear == item.raw_content && (kept == &label || label.is_empty() || kept.is_empty())
-            });
+            // As the restore does for a plain entry, the one with the same label comes first.
+            let same = here
+                .iter()
+                .find(|(clear, kept, _)| *clear == item.raw_content && *kept == label)
+                .or_else(|| {
+                    here.iter().find(|(clear, kept, _)| {
+                        *clear == item.raw_content && (label.is_empty() || kept.is_empty())
+                    })
+                });
             item.raw_content = match same {
                 Some((_, _, sealed)) => sealed.clone(),
                 None => crate::crypto::encrypt(key, &item.raw_content)?,
@@ -2969,6 +2975,38 @@ mod tests {
         assert_eq!(crate::crypto::decrypt(&[7; 32], &sealed[0]).as_deref(), Ok("hunter2"));
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_merged_secret_takes_the_entry_with_the_same_label_before_an_unlabelled_one() {
+        let (dir, source) = on_disk("portable-label-a");
+        let from = labelled(&source, "text", "hunter2", "bank");
+        source.set_item_sensitive(from, true, || Ok([3; 32])).unwrap();
+        let file = dir.join("protected.json");
+        source.backup_to_file_with(&file, Some(vec![]), Some("pw"), || Ok([3; 32])).unwrap();
+        let (other_dir, other) = on_disk("portable-label-b");
+        // Two sealed copies of the same secret, as a restore of older backups can leave.
+        let mut ids = Vec::new();
+        for label in ["", "bank"] {
+            let sealed = crate::crypto::encrypt(&[7; 32], "hunter2").unwrap();
+            let conn = other.conn.lock().unwrap();
+            conn.execute(
+                "INSERT INTO history (content_type, raw_content, is_permanent, created_at, description, is_manual, is_sensitive)
+                 VALUES ('text', ?1, 0, '2026-12-06 21:43:53', ?2, 0, 1)",
+                params![sealed, label],
+            )
+            .unwrap();
+            ids.push(conn.last_insert_rowid());
+        }
+        let (bare, named) = (ids[0], ids[1]);
+        other.restore_from_file_with(&file, "merge", || Ok([7; 32]), Some("pw")).unwrap();
+        let items = other.get_history(None).unwrap();
+        assert_eq!(items.len(), 2);
+        let label = |id: i64| items.iter().find(|i| i.id == id).unwrap().description.clone().unwrap_or_default();
+        assert_eq!((label(bare).as_str(), label(named).as_str()), ("", "bank"));
+        drop((source, other));
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(other_dir).unwrap();
     }
 
     #[test]
