@@ -105,6 +105,13 @@ and the native app use it, so the rules exist once and are tested once.
 - **Rebindable global shortcuts** in Settings, a **popup size** of 100–200 % and
   an option to open the popup centered. Asking for the popup while it is open
   closes it, so the same shortcut or `ortu --popup` toggles it.
+- **Backup choices:** everything, some groups, only the entries in no group
+  ("Not in a group"), or those plus some groups. Import is two steps: **Select File**
+  picks the file, then a password is asked for only if the file has one, and **Restore**
+  does it. A wrong password is reported in the dialog and can be typed again. Password
+  fields show one dot per letter and have an eye to see what you typed.
+- **From the popup:** `Cmd+,` (`Ctrl+,`) opens the settings and `Cmd+.` (`Ctrl+.`) opens the
+  main window.
 - **Password-protected backups:** the backup dialog takes an optional password
   that encrypts the whole file (Argon2id + AES-256-GCM). Entries sealed on one
   machine are opened inside the file and sealed again with the other machine's
