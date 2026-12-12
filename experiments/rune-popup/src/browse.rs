@@ -5,6 +5,7 @@ use ortu_core::db::ClipboardDB;
 use rune::{Key, KeyEvent};
 
 use crate::entry::Entry;
+use crate::keymap::{self, Command, Keymap};
 
 /// What is in front: the list, the full preview, the delete confirmation or the group picker.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -86,117 +87,111 @@ pub enum Action {
     Ignore,
 }
 
-/// What a key does; `None` leaves it to the search field.
+/// What a key does; `None` leaves it to the search field. The keys are the ones in the
+/// keymap, so the config file can change every one of them.
 pub fn action(ev: &KeyEvent, cx: Context) -> Option<Action> {
+    action_with(keymap::current(), ev, cx)
+}
+
+/// `action` with the keys given.
+pub fn action_with(keys: &Keymap, ev: &KeyEvent, cx: Context) -> Option<Action> {
     if cx.mode == Mode::Preview
         && cx.image
-        && let Some(zoom) = zoom_key(ev)
+        && let Some(zoom) = zoom_key(keys, ev)
     {
         return Some(zoom);
     }
-    let mods = ev.mods;
-    let chord = chord_of(ev);
-    let to = match ev.key {
-        Key::Up => Some(Move::Up),
-        Key::Down => Some(Move::Down),
-        Key::PageUp => Some(Move::PageUp),
-        Key::PageDown => Some(Move::PageDown),
-        Key::Home => Some(Move::Home),
-        Key::End => Some(Move::End),
-        _ => match chord {
-            Some('j') if mods.ctrl => Some(Move::Down),
-            Some('k') if mods.ctrl => Some(Move::Up),
-            _ => None,
-        },
-    };
-    if chord == Some('m') {
+    let to = keys.movement(ev);
+    if keys.is(Command::ToggleSize, ev) {
         return Some(Action::ToggleSize);
     }
-    if chord == Some('0') {
+    if keys.is(Command::ResetSize, ev) {
         return Some(Action::ResetSize);
     }
-    if chord == Some(',') {
+    if keys.is(Command::Settings, ev) {
         return Some(Action::Settings);
     }
-    if chord == Some('.') {
+    if keys.is(Command::OpenMain, ev) {
         return Some(Action::Main);
     }
     match cx.mode {
         // The rest is typed into the picker's field.
-        Mode::Picker => match (&ev.key, to) {
-            (Key::Escape, _) => Some(Action::ClosePicker),
-            (Key::Enter, _) if cx.repeat => Some(Action::Ignore),
-            (Key::Enter, _) => Some(Action::Pick),
-            (_, Some(to @ (Move::Up | Move::Down))) => Some(Action::PickMove(to)),
+        Mode::Picker => match to {
+            _ if keys.is(Command::Back, ev) => Some(Action::ClosePicker),
+            _ if keys.is(Command::Activate, ev) && cx.repeat => Some(Action::Ignore),
+            _ if keys.is(Command::Activate, ev) => Some(Action::Pick),
+            Some(to @ (Move::Up | Move::Down)) => Some(Action::PickMove(to)),
             _ => None,
         },
-        Mode::Confirm => Some(match ev.key {
-            Key::Enter if !cx.repeat => Action::Confirm,
-            Key::Escape => Action::Cancel,
-            _ => Action::Ignore,
+        Mode::Confirm => Some(if keys.is(Command::Activate, ev) && !cx.repeat {
+            Action::Confirm
+        } else if keys.is(Command::Back, ev) {
+            Action::Cancel
+        } else {
+            Action::Ignore
         }),
-        Mode::Preview => Some(match (&ev.key, to) {
-            (Key::Escape, _) => Action::ClosePreview,
-            (Key::Enter, _) => Action::Activate,
-            (_, Some(to)) => Action::Scroll(to),
-            (Key::Left, _) => Action::Scroll(Move::Left),
-            (Key::Right, _) => Action::Scroll(Move::Right),
-            _ if chord == Some('l') => Action::ClosePreview,
-            _ => Action::Ignore,
+        Mode::Preview => Some(if keys.is(Command::Back, ev) || keys.is(Command::Preview, ev) {
+            Action::ClosePreview
+        } else if keys.is(Command::Activate, ev) {
+            Action::Activate
+        } else if let Some(to) = to {
+            Action::Scroll(to)
+        } else if keys.is(Command::ScrollLeft, ev) {
+            Action::Scroll(Move::Left)
+        } else if keys.is(Command::ScrollRight, ev) {
+            Action::Scroll(Move::Right)
+        } else {
+            Action::Ignore
         }),
         Mode::List => {
             if let Some(to) = to {
                 return Some(Action::Select(to));
             }
-            match ev.key {
-                Key::Enter if mods.ctrl || mods.logo => Some(Action::Menu),
-                Key::ContextMenu => Some(Action::Menu),
-                Key::Function(10) if mods.shift => Some(Action::Menu),
-                Key::Enter => Some(Action::Activate),
-                Key::Escape if cx.in_group => Some(Action::LeaveGroup),
-                Key::Escape => Some(Action::Close),
-                Key::Backspace if cx.in_group && cx.query_empty => Some(Action::LeaveGroup),
-                Key::Backspace if mods.logo => Some(Action::Delete),
-                Key::Delete => Some(Action::Delete),
-                _ => match chord? {
-                    'c' if !cx.selection => Some(Action::Copy),
-                    'l' => Some(Action::Preview),
-                    'p' => Some(Action::Pin),
-                    's' => Some(Action::Stack),
-                    // Holding the key must not flicker the filter.
-                    't' | 'i' | 'f' if cx.repeat => Some(Action::Ignore),
-                    't' => Some(Action::Filter("text")),
-                    'i' => Some(Action::Filter("images")),
-                    'f' => Some(Action::Filter("files")),
-                    c @ '1'..='9' => Some(Action::UseNth(c as usize - '1' as usize)),
-                    _ => None,
-                },
+            let filter = |command: Command, kind: &'static str| {
+                keys.is(command, ev).then(|| if cx.repeat { Action::Ignore } else { Action::Filter(kind) })
+            };
+            if keys.is(Command::Menu, ev) {
+                Some(Action::Menu)
+            } else if cx.in_group && cx.query_empty && keys.is(Command::LeaveGroup, ev) {
+                Some(Action::LeaveGroup)
+            } else if keys.is(Command::Delete, ev) {
+                Some(Action::Delete)
+            } else if keys.is(Command::Activate, ev) {
+                Some(Action::Activate)
+            } else if keys.is(Command::Back, ev) {
+                Some(if cx.in_group { Action::LeaveGroup } else { Action::Close })
+            } else if keys.is(Command::Copy, ev) && !cx.selection {
+                Some(Action::Copy)
+            } else if keys.is(Command::Preview, ev) {
+                Some(Action::Preview)
+            } else if keys.is(Command::Pin, ev) {
+                Some(Action::Pin)
+            } else if keys.is(Command::Stack, ev) {
+                Some(Action::Stack)
+            } else if let Some(filtered) = filter(Command::FilterText, "text")
+                .or_else(|| filter(Command::FilterImages, "images"))
+                .or_else(|| filter(Command::FilterFiles, "files"))
+            {
+                // Holding the key must not flicker the filter.
+                Some(filtered)
+            } else {
+                keys.nth(ev).map(Action::UseNth)
             }
         }
     }
 }
 
-/// The character of a Ctrl or Cmd chord. macOS reports Control chords as text, and Alt with
-/// Ctrl is AltGr. Shift is not part of any of these shortcuts; Caps Lock does not matter.
-fn chord_of(ev: &KeyEvent) -> Option<char> {
-    match &ev.key {
-        Key::Command(c) => Some(*c),
-        Key::Text(t) if ev.mods.ctrl && t.chars().count() == 1 => t.chars().next(),
-        _ => None,
-    }
-    .filter(|_| !ev.mods.shift && !ev.mods.alt)
-    .map(|c| c.to_ascii_lowercase())
-}
-
-/// What a key does in the main window, as in `src/routes/+page.svelte`: Ctrl or Cmd+C adds to
-/// a group, Ctrl or Cmd+G manages the groups, Esc closes the window also while a group is shown, and the popup's filter and
-/// size keys are not there.
+/// What a key does in the main window, as in `src/routes/+page.svelte`: adding to a group and
+/// managing the groups have their own keys, Esc closes the window also while a group is shown,
+/// and the popup's filter and size keys are not there.
 pub fn main_action(ev: &KeyEvent, cx: Context) -> Option<Action> {
+    let keys = keymap::current();
     if cx.mode == Mode::List {
-        match chord_of(ev) {
-            Some('c') => return Some(Action::File),
-            Some('g') => return Some(Action::ManageGroups),
-            _ => {}
+        if keys.is(Command::AddToGroup, ev) {
+            return Some(Action::File);
+        }
+        if keys.is(Command::ManageGroups, ev) {
+            return Some(Action::ManageGroups);
         }
     }
     match action(ev, Context { in_group: false, ..cx }) {
@@ -208,18 +203,16 @@ pub fn main_action(ev: &KeyEvent, cx: Context) -> Option<Action> {
 pub const ZOOM_IN: f32 = 1.25;
 pub const ZOOM_OUT: f32 = 0.8;
 
-/// A zoom key of the image preview. They arrive as typed text, Shift or not, the numeric pad
-/// included; with Ctrl or Cmd they are other shortcuts.
-fn zoom_key(ev: &KeyEvent) -> Option<Action> {
-    if ev.mods.cmd || ev.mods.ctrl || ev.mods.logo {
-        return None;
-    }
-    let Key::Text(typed) = &ev.key else { return None };
-    match typed.as_str() {
-        "+" | "=" => Some(Action::Zoom(ZOOM_IN)),
-        "-" => Some(Action::Zoom(ZOOM_OUT)),
-        "0" => Some(Action::ZoomFit),
-        _ => None,
+/// A zoom key of the image preview.
+fn zoom_key(keys: &Keymap, ev: &KeyEvent) -> Option<Action> {
+    if keys.is(Command::ZoomIn, ev) {
+        Some(Action::Zoom(ZOOM_IN))
+    } else if keys.is(Command::ZoomOut, ev) {
+        Some(Action::Zoom(ZOOM_OUT))
+    } else if keys.is(Command::ZoomFit, ev) {
+        Some(Action::ZoomFit)
+    } else {
+        None
     }
 }
 
@@ -429,7 +422,7 @@ mod tests {
 
     /// Ctrl on Linux and Windows.
     fn ctrl() -> Mods {
-        Mods { cmd: true, ctrl: true, ..Mods::default() }
+        crate::keymap::primary()
     }
 
     /// Command on macOS.
@@ -441,8 +434,29 @@ mod tests {
         action(&KeyEvent { key, mods }, cx)
     }
 
+    /// Control and a letter; on macOS that is not the primary key.
+    fn control(c: char, cx: Context) -> Option<Action> {
+        press(Key::Command(c), crate::keymap::control(), cx)
+    }
+
     fn chord(c: char, cx: Context) -> Option<Action> {
         press(Key::Command(c), ctrl(), cx)
+    }
+
+    #[test]
+    fn a_rebound_key_does_what_the_old_one_did_and_the_old_one_stops() {
+        let mut keys = Keymap::default();
+        keys.set("pin", "mod+k").unwrap();
+        keys.set("back", "q").unwrap();
+        keys.set("use_nth", "alt").unwrap();
+        let ev = |key: Key, mods: Mods| KeyEvent { key, mods };
+        assert_eq!(action_with(&keys, &ev(Key::Command('k'), crate::keymap::primary()), LIST), Some(Action::Pin));
+        assert_eq!(action_with(&keys, &ev(Key::Command('p'), crate::keymap::primary()), LIST), None);
+        assert_eq!(action_with(&keys, &ev(Key::Text("q".into()), none()), LIST), Some(Action::Close));
+        assert_eq!(action_with(&keys, &ev(Key::Escape, none()), LIST), None);
+        let alt = Mods { alt: true, ..none() };
+        assert_eq!(action_with(&keys, &ev(Key::Text("3".into()), alt), LIST), Some(Action::UseNth(2)));
+        assert_eq!(action_with(&keys, &ev(Key::Command('3'), crate::keymap::primary()), LIST), None);
     }
 
     #[test]
@@ -457,8 +471,8 @@ mod tests {
         ] {
             assert_eq!(press(key, none(), LIST), Some(Action::Select(to)));
         }
-        assert_eq!(chord('j', LIST), Some(Action::Select(Move::Down)));
-        assert_eq!(chord('k', LIST), Some(Action::Select(Move::Up)));
+        assert_eq!(control('j', LIST), Some(Action::Select(Move::Down)));
+        assert_eq!(control('k', LIST), Some(Action::Select(Move::Up)));
         // macOS reports Control chords as text.
         let control = Mods { ctrl: true, ..Mods::default() };
         assert_eq!(press(Key::Text("j".into()), control, LIST), Some(Action::Select(Move::Down)));
@@ -516,7 +530,7 @@ mod tests {
         assert_eq!(press(Key::Delete, none(), LIST), Some(Action::Delete));
         assert_eq!(press(Key::Backspace, command(), LIST), Some(Action::Delete));
         // Ctrl+Backspace deletes a word of the search.
-        assert_eq!(press(Key::Backspace, ctrl(), LIST), None);
+        assert_eq!(press(Key::Backspace, crate::keymap::control(), LIST), None);
     }
 
     #[test]
@@ -552,7 +566,7 @@ mod tests {
     fn the_group_picker_takes_arrows_enter_and_escape_and_leaves_typing() {
         let cx = Context { mode: Mode::Picker, ..LIST };
         assert_eq!(press(Key::Down, none(), cx), Some(Action::PickMove(Move::Down)));
-        assert_eq!(chord('k', cx), Some(Action::PickMove(Move::Up)));
+        assert_eq!(control('k', cx), Some(Action::PickMove(Move::Up)));
         assert_eq!(press(Key::Enter, none(), cx), Some(Action::Pick));
         assert_eq!(press(Key::Enter, none(), Context { repeat: true, ..cx }), Some(Action::Ignore));
         assert_eq!(press(Key::Escape, none(), cx), Some(Action::ClosePicker));
@@ -615,7 +629,7 @@ mod tests {
         assert_eq!(chord('l', cx), Some(Action::ClosePreview));
         assert_eq!(press(Key::Enter, none(), cx), Some(Action::Activate));
         assert_eq!(press(Key::Down, none(), cx), Some(Action::Scroll(Move::Down)));
-        assert_eq!(chord('k', cx), Some(Action::Scroll(Move::Up)));
+        assert_eq!(control('k', cx), Some(Action::Scroll(Move::Up)));
         assert_eq!(press(Key::End, none(), cx), Some(Action::Scroll(Move::End)));
         assert_eq!(press(Key::Delete, none(), cx), Some(Action::Ignore));
         assert_eq!(press(Key::Text("x".into()), none(), cx), Some(Action::Ignore));

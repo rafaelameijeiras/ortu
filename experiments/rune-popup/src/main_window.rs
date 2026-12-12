@@ -2177,11 +2177,11 @@ mod tests {
         }
 
         fn ctrl(&mut self, c: char) {
-            self.press(Key::Command(c), Mods { cmd: true, ctrl: true, ..Mods::default() });
+            self.press(Key::Command(c), crate::keymap::primary());
         }
 
         fn ctrl_enter(&mut self) {
-            self.press(Key::Enter, Mods { cmd: true, ctrl: true, ..Mods::default() });
+            self.press(Key::Enter, crate::keymap::primary());
         }
 
         fn typed(&mut self, text: &str) {

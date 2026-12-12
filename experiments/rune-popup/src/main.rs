@@ -19,6 +19,7 @@ mod editor;
 mod entry;
 mod help;
 mod icons;
+mod keymap;
 mod main_window;
 mod palette;
 mod picker;
@@ -1466,7 +1467,12 @@ mod tests {
     }
 
     fn ctrl(rt: &mut Runtime<Popup>, c: char) {
-        press(rt, Key::Command(c), Mods { cmd: true, ctrl: true, ..Mods::default() });
+        press(rt, Key::Command(c), crate::keymap::primary());
+    }
+
+    /// Control and a letter; on macOS that is not the primary key.
+    fn control(rt: &mut Runtime<Popup>, c: char) {
+        press(rt, Key::Command(c), crate::keymap::control());
     }
 
     fn typed(rt: &mut Runtime<Popup>, text: &str) {
@@ -1497,7 +1503,7 @@ mod tests {
 
         plain(&mut rt, Key::Down);
         assert_eq!(rt.state.picked, 1);
-        ctrl(&mut rt, 'k');
+        control(&mut rt, 'k');
         assert_eq!(rt.state.picked, 0);
 
         ctrl(&mut rt, 'l');
@@ -1566,7 +1572,7 @@ mod tests {
         let (dir, db, mut rt) = start("menu", |db| {
             db.insert_item("alpha".into(), None).unwrap();
         });
-        let enter = Mods { cmd: true, ctrl: true, ..Mods::default() };
+        let enter = crate::keymap::primary();
         press(&mut rt, Key::Enter, enter);
         assert!(rt.find("menu").is_some() && rt.find("menu-copyas").is_some());
         // Typing does not reach the search field behind it.
@@ -2000,10 +2006,10 @@ mod tests {
         assert_eq!(after(&mut rt, Key::Down), (x - 40.0, y - 40.0));
         assert_eq!(after(&mut rt, Key::Left), (x, y - 40.0));
         assert_eq!(after(&mut rt, Key::Up), (x, y));
-        ctrl(&mut rt, 'j');
+        control(&mut rt, 'j');
         settle(&mut rt);
         assert_eq!(at(&rt), (x, y - 40.0));
-        ctrl(&mut rt, 'k');
+        control(&mut rt, 'k');
         settle(&mut rt);
         assert_eq!(at(&rt), (x, y));
         assert!(after(&mut rt, Key::PageDown).1 < y - 100.0);

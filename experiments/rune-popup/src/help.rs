@@ -18,41 +18,39 @@ const SECTIONS: &[(&str, &[Row])] = &[
     (
         "Popup",
         &[
-            (All, "\u{2191} / \u{2193}", "Move the selection"),
-            (All, "Ctrl+J / Ctrl+K", "Move down or up"),
-            (All, "Page Up / Page Down", "Move a page"),
-            (All, "Home / End", "Go to the first or last row"),
-            (All, "Enter or click", "Use the entry, or open the group"),
-            (All, "{mod}+1 \u{2026} {mod}+9", "Use one of the first nine entries"),
-            (All, "{mod}+C", "Copy without pasting"),
-            (All, "{mod}+L", "Full preview"),
-            (All, "Right click, \u{22ee} or {mod}+Enter", "Every action on the entry; also Shift+F10 or the Menu key"),
-            (All, "{mod}+P", "Pin or unpin"),
-            (All, "{mod}+S", "Add to the paste stack"),
-            (Mac, "Delete or Cmd+Backspace", "Delete the entry"),
-            (Linux, "Delete or Super+Backspace", "Delete the entry"),
-            (All, "{mod}+T / {mod}+I / {mod}+F", "Show only text, images or files; again to show all (outside groups)"),
-            (All, "{mod}+M", "Maximise, and back to your size"),
-            (All, "{mod}+0", "Restore the default window size"),
-            (All, "{mod}+,", "Settings and help"),
-            (All, "{mod}+.", "Open the main window (from the popup)"),
-            (All, "Backspace (empty search)", "Leave the open group"),
-            (All, "Esc", "Leave the open group, or hide the popup"),
+            (All, "{move_up} / {move_down}", "Move the selection"),
+            (All, "{page_up} / {page_down}", "Move a page"),
+            (All, "{first} / {last}", "Go to the first or last row"),
+            (All, "{activate} or click", "Use the entry, or open the group"),
+            (All, "{use_nth}", "Use one of the first nine entries"),
+            (All, "{copy}", "Copy without pasting"),
+            (All, "{preview}", "Full preview"),
+            (All, "Right click, \u{22ee} or {menu}", "Every action on the entry"),
+            (All, "{pin}", "Pin or unpin"),
+            (All, "{stack}", "Add to the paste stack"),
+            (All, "{delete}", "Delete the entry"),
+            (All, "{filter_text} / {filter_images} / {filter_files}", "Show only text, images or files; again to show all (outside groups)"),
+            (All, "{toggle_size}", "Maximise, and back to your size"),
+            (All, "{reset_size}", "Restore the default window size"),
+            (All, "{settings}", "Settings and help"),
+            (All, "{open_main}", "Open the main window (from the popup)"),
+            (All, "{leave_group} (empty search)", "Leave the open group"),
+            (All, "{back}", "Leave the open group, or hide the popup"),
             (All, "Card buttons", "Add to the paste stack, pin, save to a group, the menu"),
         ],
     ),
     (
         "Main window",
         &[
-            (All, "\u{2191} / \u{2193}, Ctrl+J / Ctrl+K", "Move the selection"),
-            (All, "Page Up / Page Down, Home / End", "Move a page, or go to either end"),
-            (All, "Enter or click", "Copy the entry; it is not pasted and the window stays (a click on a pinned card only selects it)"),
-            (All, "{mod}+1 \u{2026} {mod}+9", "Copy one of the first nine entries"),
-            (All, "{mod}+L", "Full preview, with the same keys and zoom as in the popup"),
-            (All, "Right click, \u{22ee} or {mod}+Enter", "Every action on the entry; also Shift+F10 or the Menu key"),
-            (All, "{mod}+P", "Pin or unpin"),
-            (All, "{mod}+S", "Add to the paste stack"),
-            (All, "{mod}+C", "Add to a group"),
+            (All, "{move_up} / {move_down}", "Move the selection"),
+            (All, "{page_up} / {page_down}, {first} / {last}", "Move a page, or go to either end"),
+            (All, "{activate} or click", "Copy the entry; it is not pasted and the window stays (a click on a pinned card only selects it)"),
+            (All, "{use_nth}", "Copy one of the first nine entries"),
+            (All, "{preview}", "Full preview, with the same keys and zoom as in the popup"),
+            (All, "Right click, \u{22ee} or {menu}", "Every action on the entry"),
+            (All, "{pin}", "Pin or unpin"),
+            (All, "{stack}", "Add to the paste stack"),
+            (All, "{add_to_group}", "Add to a group"),
             (All, "Add button", "Write a new entry by hand, with a label and a group if wanted"),
             (All, "Edit button on a card", "Change the content and label; a masked entry must be unmasked first"),
             (All, "{mod}+Enter in the editor", "Save; Enter also saves from the group of a new entry and the label of an edited one"),
@@ -60,12 +58,11 @@ const SECTIONS: &[(&str, &[Row])] = &[
             (All, "Lock button on a card", "Mask and encrypt, or unmask; not for entries in a secure group"),
             (All, "Reveal / Hide", "Show a masked entry until you select another, search or close"),
             (All, "Copy as\u{2026} button", "Copy the text trimmed, re-cased, slugified, or as JSON, Base64 or URL"),
-            (Mac, "Delete or Cmd+Backspace", "Delete the entry"),
-            (Linux, "Delete or Super+Backspace", "Delete the entry"),
-            (All, "{mod}+,", "Settings and help"),
-            (All, "Esc", "Close the window; Ortu keeps running"),
+            (All, "{delete}", "Delete the entry"),
+            (All, "{settings}", "Settings and help"),
+            (All, "{back}", "Close the window; Ortu keeps running"),
             (All, "Sidebar", "All history, URLs, text, images, files, or one group"),
-            (All, "{mod}+G or + beside Groups", "Manage groups: create, rename, delete"),
+            (All, "{manage_groups} or + beside Groups", "Manage groups: create, rename, delete"),
             (All, "Buttons on a group in the sidebar", "Shown on hover: make secure or stop, rename, export to .txt, delete (the entries are kept)"),
             (All, "Renaming a group", "Enter or leaving the field renames; Esc keeps the name"),
             (All, "\u{d7} on a card's group tag", "Remove the entry from the group being shown"),
@@ -95,14 +92,14 @@ const SECTIONS: &[(&str, &[Row])] = &[
     (
         "Preview and zoom",
         &[
-            (All, "Esc or {mod}+L or right click", "Close the preview"),
-            (All, "Enter", "Use the entry"),
-            (All, "Arrows, Ctrl+J / Ctrl+K", "Scroll"),
-            (All, "Page Up / Page Down", "Scroll a page"),
-            (All, "Home / End", "Go to the start or the end"),
+            (All, "{back} or {preview} or right click", "Close the preview"),
+            (All, "{activate}", "Use the entry"),
+            (All, "{move_up} / {move_down} / {scroll_left} / {scroll_right}", "Scroll"),
+            (All, "{page_up} / {page_down}", "Scroll a page"),
+            (All, "{first} / {last}", "Go to the start or the end"),
             (All, "Click on an image", "Switch between fit and actual size"),
-            (All, "+ or = / -", "Zoom an image in or out"),
-            (All, "0", "Fit the image to the window"),
+            (All, "{zoom_in} / {zoom_out}", "Zoom an image in or out"),
+            (All, "{zoom_fit}", "Fit the image to the window"),
             (All, "{mod}+wheel or pinch", "Zoom an image"),
         ],
     ),
@@ -110,23 +107,23 @@ const SECTIONS: &[(&str, &[Row])] = &[
         "Group picker",
         &[
             (All, "Type", "Filter the groups, or name a new one"),
-            (All, "\u{2191} / \u{2193}, Ctrl+J / Ctrl+K", "Choose a group"),
-            (All, "Enter or click", "Add the entry to the group"),
-            (All, "Esc or click outside", "Close the picker"),
+            (All, "{move_up} / {move_down}", "Choose a group"),
+            (All, "{activate} or click", "Add the entry to the group"),
+            (All, "{back} or click outside", "Close the picker"),
             (All, "Secure groups", "Only text can go into one, and it is encrypted at once"),
         ],
     ),
     (
         "Delete confirmation",
         &[
-            (All, "Enter", "Delete the pinned or grouped entry"),
-            (All, "Esc or click", "Keep it"),
+            (All, "{activate}", "Delete the pinned or grouped entry"),
+            (All, "{back} or click", "Keep it"),
         ],
     ),
     (
         "Paste stack",
         &[
-            (All, "1. Queue", "{mod}+S or the stack button in the popup, or copy to stack from any app"),
+            (All, "1. Queue", "{stack} or the stack button in the popup, or copy to stack from any app"),
             (All, "2. Paste", "Each \"paste next\" pastes the oldest queued entry and takes it off"),
             (All, "3. Clear", "Clear in the popup's banner or in the main window's stack list empties it; quitting does too"),
             (All, "Not queued", "From another app: secure-group text, clips marked confidential (unless that setting is off), or anything while capture is paused"),
@@ -158,11 +155,19 @@ const SECTIONS: &[(&str, &[Row])] = &[
     ),
 ];
 
-/// The sections for macOS or Linux: title, and the keys and what they do.
+/// The sections for macOS or Linux: title, and the keys and what they do. A `{name}` is the
+/// keys the keymap gives that command, so the help shows the user's own choices.
 pub fn sections(mac: bool) -> impl Iterator<Item = (&'static str, Vec<(String, String)>)> {
     let (command, here) = if mac { ("Cmd", Mac) } else { ("Ctrl", Linux) };
+    let keymap = crate::keymap::current();
     SECTIONS.iter().map(move |(title, rows)| {
-        let written = |text: &str| text.replace("{mod}", command);
+        let written = |text: &str| {
+            let mut text = text.replace("{mod}", command).replace("{use_nth}", &keymap.nth_label(mac));
+            for spec in crate::keymap::SPECS {
+                text = text.replace(&format!("{{{}}}", spec.name), &keymap.label(spec.command, mac));
+            }
+            text
+        };
         let rows = rows.iter().filter(|(on, ..)| *on == All || *on == here);
         (*title, rows.map(|(_, keys, does)| (written(keys), written(does))).collect())
     })
@@ -182,7 +187,7 @@ mod tests {
     #[test]
     fn every_command_shortcut_of_the_popup_is_listed() {
         let cx = Context { mode: Mode::List, in_group: false, query_empty: true, selection: false, repeat: false, image: false };
-        let mods = Mods { cmd: true, ctrl: true, ..Mods::default() };
+        let mods = crate::keymap::primary();
         let listed = keys(false);
         for c in ('a'..='z').chain('0'..='9').chain([',', '.', '/', '-', '=']) {
             if action(&KeyEvent { key: Key::Command(c), mods }, cx).is_some() {
@@ -196,7 +201,7 @@ mod tests {
     #[test]
     fn every_command_shortcut_of_the_main_window_is_listed() {
         let cx = Context { mode: Mode::List, in_group: false, query_empty: true, selection: false, repeat: false, image: false };
-        let mods = Mods { cmd: true, ctrl: true, ..Mods::default() };
+        let mods = crate::keymap::primary();
         let (_, rows) = sections(false).find(|(title, _)| *title == "Main window").unwrap();
         let listed: String = rows.into_iter().map(|(keys, _)| keys + "\n").collect();
         for c in ('a'..='z').chain('0'..='9').chain([',', '.', '/', '-', '=']) {
