@@ -128,8 +128,9 @@ sensitive if your history contains secrets.
   group names are in clear in such a file.
 - **There is no way to recover a lost password.** Export asks for it twice to avoid
   typing slips.
-- Restoring tells a protected file from a plain one by itself. A missing or wrong
-  password changes nothing. A file asking for settings beyond what the app accepts
+- Restoring tells a protected file from a plain one by itself: pick the file, and the
+  password is asked for only if it needs one; "Restore" then imports it. A missing or wrong
+  password changes nothing and is reported in the dialog, where it can be typed again. A file asking for settings beyond what the app accepts
   (memory above 256 MiB, for example) is refused before any work is done.
 - The Tauri front end cannot open these files; use the native app.
 - **Opening one outside Ortu.** `scripts/open-backup.py` decrypts a protected backup

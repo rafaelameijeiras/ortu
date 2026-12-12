@@ -5,13 +5,23 @@ use rune::{Color, El, FileDialogOptions, ScrollSpec, TextEdit, Tx, col, el, row,
 
 use crate::editor::{boxed, dialog};
 use crate::palette::Palette;
-use crate::ui::{rule, small};
+use crate::icons;
+use crate::ui::{icon_button, rule, small};
 
 pub enum Transfer {
     /// "Backup": the ticked groups; none ticked means all data.
     Backup(Vec<String>),
-    /// "Restore": whether it replaces instead of merging.
-    Restore { replace: bool },
+    /// "Restore": whether it replaces instead of merging, and the file picked so far.
+    Restore { replace: bool, file: Option<Picked> },
+}
+
+/// The file chosen for a restore, read only enough to know whether it asks for a password.
+pub struct Picked {
+    pub path: std::path::PathBuf,
+    /// Whether it was exported with a password.
+    pub protected: bool,
+    /// Why the last attempt to restore it failed, shown in the dialog.
+    pub error: Option<String>,
 }
 
 /// The password fields of the dialogs. Both are masked, and a new set is made each time a dialog
@@ -46,6 +56,8 @@ pub trait Transfers: 'static {
     fn close_transfer(&mut self);
     /// Asks for the file to write or to read.
     fn choose_file(&mut self, tx: &mut Tx);
+    /// Restores the file picked, with the password typed.
+    fn restore_picked(&mut self);
 }
 
 /// A file dialog showing one kind of file, as the app's do.
@@ -81,32 +93,47 @@ fn choice(key: String, words: String, under: Option<&'static str>, on: bool, rou
         .child(label)
 }
 
-/// A masked field with its caption.
+/// A masked field with its caption and an eye that shows what was typed. A field that is not
+/// `usable` yet is dimmed and takes no focus.
 fn secret<S: Transfers>(
     edit: &TextEdit,
     key: &'static str,
     caption: &'static str,
+    usable: bool,
     pick: fn(&mut Passwords) -> &mut TextEdit,
     p: &Palette,
 ) -> El {
+    let ink = if usable { p.fg.alpha(0.85) } else { p.fg.alpha(0.3) };
+    // One line, so a masked field draws a dot per character instead of a fixed block of them.
     let field = text_input(edit, tok::TextStyle::new(13.0, 400.0).lh(22.0))
         .key(key)
         .label(caption)
-        .w_full()
-        .color(p.fg.alpha(0.85))
+        .single_line()
+        .grow(1.0)
+        .color(ink)
         .caret(p.fg, p.accent.alpha(0.3))
+        .disabled(!usable)
         .on_edit(move |s: &mut S| pick(s.passwords()));
+    let shown = edit.is_revealed();
+    let (drawing, name) = if shown { (&icons::EYE_OFF, "Hide password") } else { (&icons::EYE, "Show password") };
+    let eye = icon_button(format!("{key}-eye"), drawing, name, p.fg.alpha(if usable { 0.5 } else { 0.2 }), Color::TRANSPARENT)
+        .disabled(!usable)
+        .on_press_tx(move |s: &mut S, _| {
+            let field = pick(s.passwords());
+            field.set_revealed(!field.is_revealed());
+        });
     col()
         .w_full()
         .gap(4.0)
-        .child(text(caption).font(small(11.0, 500.0)).color(p.fg.alpha(0.5)))
-        .child(boxed(p).child(field))
+        .child(text(caption).font(small(11.0, 500.0)).color(p.fg.alpha(if usable { 0.5 } else { 0.25 })))
+        .child(boxed(p).child(row().w_full().gap(6.0).center_y().child(field).child(eye)))
 }
 
 pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwords, p: Palette) -> El {
     let (heading, go) = match open {
         Transfer::Backup(_) => ("Export Data", "Export"),
-        Transfer::Restore { .. } => ("Import Data", "Select File"),
+        Transfer::Restore { file: None, .. } => ("Import Data", "Select File"),
+        Transfer::Restore { file: Some(_), .. } => ("Import Data", "Change File"),
     };
     let mut choices = col().key("choices").w_full().max_h(210.0).gap(1.0).scroll(ScrollSpec::default());
     match open {
@@ -133,7 +160,7 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
                 }));
             }
         }
-        Transfer::Restore { replace } => {
+        Transfer::Restore { replace, .. } => {
             let modes = [
                 (false, "mode-merge", "Merge", "Combine with existing data"),
                 (true, "mode-replace", "Replace", "Overwrite all existing data"),
@@ -141,7 +168,7 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
             for (value, key, words, under) in modes {
                 let line = choice(key.into(), words.into(), Some(under), *replace == value, true, &p);
                 choices = choices.child(line.on_press_tx(move |s: &mut S, _| {
-                    if let Some(Transfer::Restore { replace }) = s.transfer() {
+                    if let Some(Transfer::Restore { replace, .. }) = s.transfer() {
                         *replace = value;
                     }
                 }));
@@ -152,23 +179,35 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
         row().key(key).h(30.0).px(14.0).radius(8.0).center().fill(fill).label(label)
             .child(text(label).font(small(12.0, 600.0)).color(ink))
     };
-    let footer = row()
-        .w_full()
-        .gap(8.0)
-        .center_y()
-        .justify_end()
-        .child(
-            button("transfer-cancel", "Cancel", p.fg.alpha(0.6), p.overlay.alpha(0.05))
-                .on_press_tx(|s: &mut S, _| s.close_transfer()),
-        )
-        .child(button("transfer-go", go, p.on_accent, p.accent).on_press_tx(|s: &mut S, tx| s.choose_file(tx)));
+    let picked = matches!(open, Transfer::Restore { file: Some(_), .. });
+    let mut footer = row().w_full().gap(8.0).center_y().justify_end().child(
+        button("transfer-cancel", "Cancel", p.fg.alpha(0.6), p.overlay.alpha(0.05))
+            .on_press_tx(|s: &mut S, _| s.close_transfer()),
+    );
+    // Once a file is picked, choosing again is the lesser action and Restore the main one.
+    footer = if picked {
+        footer
+            .child(
+                button("transfer-go", go, p.fg.alpha(0.75), p.overlay.alpha(0.08))
+                    .on_press_tx(|s: &mut S, tx| s.choose_file(tx)),
+            )
+            .child(button("transfer-restore", "Restore", p.on_accent, p.accent).on_press_tx(|s: &mut S, _| s.restore_picked()))
+    } else {
+        footer.child(button("transfer-go", go, p.on_accent, p.accent).on_press_tx(|s: &mut S, tx| s.choose_file(tx)))
+    };
     let mut panel = col().child(text(heading).font(tok::TextStyle::new(14.0, 600.0)).color(p.fg)).child(choices);
     match open {
         Transfer::Backup(_) => {
-            panel = panel.child(secret::<S>(&passwords.password, "transfer-password", "Password (optional)", |w| &mut w.password, &p));
-            if passwords.entered().is_some() {
-                panel = panel.child(secret::<S>(&passwords.again, "transfer-password-again", "Repeat password", |w| &mut w.again, &p));
-            }
+            panel = panel.child(secret::<S>(&passwords.password, "transfer-password", "Password (optional)", true, |w| &mut w.password, &p));
+            // Always there, so the dialog does not change size at the first letter.
+            panel = panel.child(secret::<S>(
+                &passwords.again,
+                "transfer-password-again",
+                "Repeat password",
+                passwords.entered().is_some(),
+                |w| &mut w.again,
+                &p,
+            ));
             let hint = if passwords.entered().is_some() {
                 "The file is encrypted. Without this password it cannot be restored."
             } else {
@@ -176,14 +215,23 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
             };
             panel = panel.child(text(hint).font(small(10.0, 400.0)).color(p.fg.alpha(0.35)));
         }
-        Transfer::Restore { .. } => {
-            panel = panel.child(secret::<S>(
-                &passwords.password,
-                "transfer-password",
-                "Password (only for a protected backup)",
-                |w| &mut w.password,
-                &p,
-            ));
+        Transfer::Restore { file: None, .. } => {}
+        Transfer::Restore { file: Some(file), .. } => {
+            let name = file.path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            panel = panel.child(text(name).font(small(12.0, 500.0)).color(p.fg.alpha(0.75)).truncate());
+            if file.protected {
+                panel = panel.child(secret::<S>(
+                    &passwords.password,
+                    "transfer-password",
+                    "Password of this backup",
+                    true,
+                    |w| &mut w.password,
+                    &p,
+                ));
+            }
+            if let Some(error) = &file.error {
+                panel = panel.child(text(error.clone()).font(small(11.0, 500.0)).color(p.accent));
+            }
         }
     }
     let panel = panel.child(footer);

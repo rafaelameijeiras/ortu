@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Native app, import: "Select File" now only picks the file and shows its name. The
+  password is asked for afterwards, and only when the file was exported with one, and
+  "Restore" does the import. A wrong password is reported in the dialog and can be typed
+  again without picking the file again.
+- Native app, export: "Repeat password" is always shown, and unusable until a password is
+  typed, so the dialog no longer changes size at the first letter.
+
+### Added
+- Native app: an eye on every password field shows or hides what was typed.
+
+### Fixed
+- Native app: a password field drew a block of dots at the first letter; it now draws one
+  dot per letter.
+
 ## [2.3.0] - 2026-12-12
 
 First release of the native app (Rust UI on [Rune](https://github.com/anomalyco/rune)

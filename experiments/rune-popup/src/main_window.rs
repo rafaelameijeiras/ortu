@@ -28,7 +28,7 @@ use crate::picker::{self, Picker, Picks};
 use crate::prefs::Appearance;
 use crate::preview::{self, Previews, Shown};
 use crate::snippets::{self, Filling, Snippets, Snips};
-use crate::transfer::{self, Passwords, Transfer, Transfers};
+use crate::transfer::{self, Passwords, Picked, Transfer, Transfers};
 use crate::ui::{confirm_view, icon_button, kbd, rule, small};
 use crate::{Popup, icons};
 
@@ -309,21 +309,42 @@ impl Main {
         }
     }
 
-    /// Restores the chosen backup, unless its dialog was cancelled meanwhile.
-    fn restore(&mut self, chosen: FileDialogResult) {
-        let Some(Transfer::Restore { replace }) = self.transfer else { return };
-        let mode = if replace { "replace" } else { "merge" };
-        let dir = &self.data_dir;
-        let password = self.passwords.entered();
-        let restored = match chosen {
+    /// Remembers the chosen backup and whether it asks for a password, unless its dialog was
+    /// cancelled while the file was being chosen. Nothing is restored yet.
+    fn pick_backup(&mut self, chosen: FileDialogResult) {
+        if !matches!(self.transfer, Some(Transfer::Restore { .. })) {
+            return;
+        }
+        let read = match chosen {
             Ok(None) => return,
             Ok(Some(path)) => validate_path(path).and_then(|path| {
-                self.db.restore_from_file_with(&path, mode, || crypto::get_or_create_key(dir), password)
+                let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+                Ok((path, crypto::is_protected_backup(&text)))
             }),
             Err(e) => Err(e.to_string()),
         };
+        match read {
+            Ok((path, protected)) => {
+                // A password typed for the previous file is not carried over.
+                self.passwords = Passwords::new();
+                if let Some(Transfer::Restore { file, .. }) = &mut self.transfer {
+                    *file = Some(Picked { path, protected, error: None });
+                }
+            }
+            Err(e) => self.notify(format!("Import failed: {e}")),
+        }
+    }
+
+    /// Restores the picked backup. A failure stays in the dialog, so the password can be typed again.
+    fn restore(&mut self) {
+        let Some(Transfer::Restore { replace, file: Some(file) }) = &mut self.transfer else { return };
+        let replace = *replace;
+        let mode = if replace { "replace" } else { "merge" };
+        let dir = &self.data_dir;
+        let password = self.passwords.entered();
+        let restored = self.db.restore_from_file_with(&file.path, mode, || crypto::get_or_create_key(dir), password);
         if let Err(e) = restored {
-            self.notify(format!("Import failed: {e}"));
+            file.error = Some(format!("Import failed: {e}"));
             return;
         }
         self.close_transfer();
@@ -801,10 +822,14 @@ impl Transfers for Main {
                 tx.save_file(transfer::options("JSON", "json", Some(name)), |s: &mut Main, chosen, _| s.backup(chosen));
             }
             Some(Transfer::Restore { .. }) => {
-                tx.open_file(transfer::options("JSON", "json", None), |s: &mut Main, chosen, _| s.restore(chosen));
+                tx.open_file(transfer::options("JSON", "json", None), |s: &mut Main, chosen, _| s.pick_backup(chosen));
             }
             None => {}
         }
+    }
+
+    fn restore_picked(&mut self) {
+        self.restore();
     }
 }
 
@@ -1614,7 +1639,7 @@ fn menu_panel(p: &Palette) -> El {
         .child(item("menu-backup", &icons::BACKUP, "Backup").on_press_tx(|s: &mut Main, _| s.open_backup()))
         .child(
             item("menu-restore", &icons::DOWNLOAD, "Restore")
-                .on_press_tx(|s: &mut Main, _| s.open_transfer(Transfer::Restore { replace: false })),
+                .on_press_tx(|s: &mut Main, _| s.open_transfer(Transfer::Restore { replace: false, file: None })),
         )
         .child(item("menu-export-txt", &icons::UPLOAD, "Export All (.txt)").on_press_tx(|s: &mut Main, tx| s.export_all(tx)))
         .child(rule(p.overlay.alpha(0.07)))
@@ -2339,6 +2364,13 @@ mod tests {
         w.close();
     }
 
+    /// Picks `file` in the import dialog and restores it.
+    fn restore_file(w: &mut Windows, file: PathBuf) {
+        w.click("transfer-go");
+        w.choose(Some(file));
+        w.click("transfer-restore");
+    }
+
     /// Types into one of the dialog's fields.
     fn type_in(w: &mut Windows, key: &str, text: &str) {
         w.click(key);
@@ -2349,7 +2381,7 @@ mod tests {
     fn an_export_with_a_password_writes_a_protected_file_and_asks_twice() {
         let mut w = two_groups("backup-password");
         w.menu("menu-backup");
-        assert!(w.shows("Password (optional)") && !w.shows("Repeat password"));
+        assert!(w.shows("Password (optional)") && w.shows("Repeat password"));
         type_in(&mut w, "transfer-password", "open sesame");
         assert!(w.shows("Repeat password"));
         type_in(&mut w, "transfer-password-again", "open sesame");
@@ -2360,6 +2392,47 @@ mod tests {
         assert!(crypto::is_protected_backup(&written));
         assert!(!written.contains("at work") && !written.contains("Work"));
         assert!(w.shows("Export successful") && !w.shows("Export Data"));
+        w.close();
+    }
+
+    #[test]
+    fn a_password_is_masked_with_one_dot_per_letter_on_one_line() {
+        let mut w = two_groups("password-one-line");
+        w.menu("menu-backup");
+        type_in(&mut w, "transfer-password", "abc");
+        let field = &w.main.state.passwords.password;
+        // On one line a hidden field draws a dot for each character; as several lines it draws a
+        // fixed block of them as soon as there is any text.
+        assert!(field.is_single_line() && !field.is_revealed() && field.text == "abc");
+        w.close();
+    }
+
+    #[test]
+    fn the_eye_shows_and_hides_each_password_field() {
+        let mut w = two_groups("password-eye");
+        w.menu("menu-backup");
+        type_in(&mut w, "transfer-password", "abc");
+        w.click("transfer-password-eye");
+        assert!(w.main.state.passwords.password.is_revealed() && !w.main.state.passwords.again.is_revealed());
+        assert!(w.main.state.passwords.password.is_secure(), "it stays a secure field when shown");
+        w.click("transfer-password-eye");
+        assert!(!w.main.state.passwords.password.is_revealed());
+        w.plain(Key::Escape);
+        w.menu("menu-backup");
+        assert!(!w.main.state.passwords.password.is_revealed(), "a new dialog starts hidden");
+        w.close();
+    }
+
+    #[test]
+    fn the_repeat_field_is_there_but_unusable_until_a_password_is_typed() {
+        let mut w = two_groups("password-repeat-disabled");
+        w.menu("menu-backup");
+        assert!(w.shows("Repeat password"));
+        type_in(&mut w, "transfer-password-again", "zz");
+        assert!(w.main.state.passwords.again.text.is_empty());
+        type_in(&mut w, "transfer-password", "ab");
+        type_in(&mut w, "transfer-password-again", "ab");
+        assert_eq!(w.main.state.passwords.again.text, "ab");
         w.close();
     }
 
@@ -2412,39 +2485,66 @@ mod tests {
         let file = w.dir.join("protected.json");
         std::fs::write(&file, crypto::seal_backup("pw", &plain).unwrap()).unwrap();
         w.menu("menu-restore");
-        assert!(w.shows("Password (only for a protected backup)"));
+        // No password is asked for until the file picked turns out to need one.
+        assert!(!w.shows("Password of this backup"));
         w.click("mode-replace");
         w.click("transfer-go");
         w.choose(Some(file.clone()));
+        assert!(w.shows("protected.json") && w.shows("Password of this backup"));
+        // No password at all: the failure stays in the dialog, which is still open.
+        w.click("transfer-restore");
         assert!(shows_text(&w, "Import failed: this backup is protected by a password") && w.shows("Import Data"));
         type_in(&mut w, "transfer-password", "px");
-        w.click("transfer-go");
-        w.choose(Some(file.clone()));
+        w.click("transfer-restore");
         assert!(shows_text(&w, "Import failed: wrong password, or the file is damaged"));
         assert_eq!(contents(&w), ["at home", "at work"]);
-        // The right one, typed after the wrong one is cleared.
+        // The right one, typed after the wrong one is cleared, with no file to pick again.
         w.click("transfer-password");
         for _ in 0..2 {
             w.plain(Key::Backspace);
         }
         w.typed("pw");
-        w.click("transfer-go");
-        w.choose(Some(file));
+        w.click("transfer-restore");
         assert_eq!(contents(&w), ["new"]);
         assert!(w.shows("Import successful") && !w.shows("Import Data"));
         w.close();
     }
 
     #[test]
-    fn a_plain_backup_ignores_a_password_typed_for_the_import() {
-        let mut w = two_groups("restore-plain-with-password");
+    fn a_plain_backup_never_asks_for_a_password() {
+        let mut w = two_groups("restore-plain-no-password");
         let file = backup_file(&w, false);
         w.menu("menu-restore");
-        type_in(&mut w, "transfer-password", "unneeded");
         w.click("mode-replace");
+        restore_file(&mut w, file);
+        assert_eq!(contents(&w), ["new"]);
+        w.close();
+        let mut w = two_groups("restore-plain-no-password-field");
+        let file = backup_file(&w, false);
+        w.menu("menu-restore");
         w.click("transfer-go");
         w.choose(Some(file));
-        assert_eq!(contents(&w), ["new"]);
+        assert!(!w.shows("Password of this backup"));
+        w.close();
+    }
+
+    #[test]
+    fn choosing_another_file_forgets_the_password_and_the_error() {
+        let mut w = two_groups("restore-change-file");
+        let plain = std::fs::read_to_string(backup_file(&w, false)).unwrap();
+        let protected = w.dir.join("protected.json");
+        std::fs::write(&protected, crypto::seal_backup("pw", &plain).unwrap()).unwrap();
+        w.menu("menu-restore");
+        w.click("transfer-go");
+        w.choose(Some(protected));
+        type_in(&mut w, "transfer-password", "px");
+        w.click("transfer-restore");
+        assert!(shows_text(&w, "Import failed: wrong password"));
+        let other = w.dir.join("other.json");
+        std::fs::write(&other, &plain).unwrap();
+        w.click("transfer-go");
+        w.choose(Some(other));
+        assert!(w.shows("other.json") && !shows_text(&w, "Import failed") && !w.shows("Password of this backup"));
         w.close();
     }
 
@@ -2455,7 +2555,7 @@ mod tests {
         type_in(&mut w, "transfer-password", "open sesame");
         w.plain(Key::Escape);
         w.menu("menu-backup");
-        assert!(w.shows("Password (optional)") && !w.shows("Repeat password"));
+        assert!(w.shows("Password (optional)") && w.shows("Repeat password"));
         w.close();
     }
 
@@ -2470,6 +2570,11 @@ mod tests {
         w.click("transfer-go");
         assert_eq!(w.asked(), Some((rune::FileDialogKind::Open, None, filter_of("JSON", "json"))));
         w.choose(Some(file));
+        // Picking only names the file: nothing is restored until Restore is pressed.
+        assert!(w.shows("incoming.json") && w.shows("Change File") && w.shows("Restore"));
+        assert!(!w.shows("Password of this backup"));
+        assert_eq!(contents(&w), ["at home", "at work"]);
+        w.click("transfer-restore");
         assert_eq!(contents(&w), ["at home", "at work", "new"]);
         assert!(w.shows("Import successful") && !w.shows("Import Data"));
         assert!(w.shows("new") && w.shows("Moved"));
@@ -2482,16 +2587,14 @@ mod tests {
         let file = backup_file(&w, false);
         w.menu("menu-restore");
         w.click("mode-replace");
-        w.click("transfer-go");
-        w.choose(Some(file));
+        restore_file(&mut w, file);
         assert_eq!(contents(&w), ["new"]);
         assert_eq!(w.db.get_categories().unwrap(), ["Moved"]);
         // The next restore starts on Merge again.
         w.menu("menu-restore");
-        w.click("transfer-go");
         let plain = w.dir.join("empty.json");
         std::fs::write(&plain, r#"{"history": [], "groups": [], "exported_at": "x"}"#).unwrap();
-        w.choose(Some(plain));
+        restore_file(&mut w, plain);
         assert_eq!(contents(&w), ["new"]);
         w.close();
     }
@@ -2503,10 +2606,9 @@ mod tests {
         std::fs::write(&file, r#"{"history": [{"#).unwrap();
         w.menu("menu-restore");
         w.click("mode-replace");
-        w.click("transfer-go");
-        w.choose(Some(file));
+        restore_file(&mut w, file);
         assert_eq!(contents(&w), ["at home", "at work"]);
-        assert!(shows_text(&w, "Import failed: ") && w.shows("Import Data"));
+        assert!(shows_text(&w, "Import failed: ") && w.shows("Import Data") && w.shows("Restore"));
         w.close();
     }
 
@@ -2528,8 +2630,7 @@ mod tests {
         let mut w = Windows::open("restore-secure", |_| {});
         let file = backup_file(&w, true);
         w.menu("menu-restore");
-        w.click("transfer-go");
-        w.choose(Some(file.clone()));
+        restore_file(&mut w, file.clone());
         let sealed: i64 = w.db.get_history(Some("category:Moved".into())).unwrap()[0].id;
         assert!(raw(&w, sealed).starts_with("enc:v1:"));
         assert!(w.db.get_history(None).unwrap().is_empty());
@@ -2591,8 +2692,7 @@ mod tests {
         w.settle();
         w.menu("menu-restore");
         w.click("mode-replace");
-        w.click("transfer-go");
-        w.choose(Some(file));
+        restore_file(&mut w, file);
         // The new entries take the old ids over, so neither may survive.
         assert!(w.popup.state.stack.is_empty() && w.popup.state.deleting.is_none());
         assert!(w.main.state.stack.is_empty());
