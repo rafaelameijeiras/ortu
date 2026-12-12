@@ -455,6 +455,8 @@ impl Popup {
 
     fn serve(&mut self, request: Request, tx: &mut Tx) {
         match request {
+            // As the global shortcut does: asking again while it is open closes it.
+            Request::Show if self.shown => dismiss(tx),
             Request::Show => self.open(tx),
             Request::PasteNext => self.paste_next(),
             Request::CopyStack => self.copy_to_stack(),
@@ -1638,6 +1640,28 @@ mod tests {
 
     fn id_of(db: &ClipboardDB, content: &str) -> i64 {
         db.get_history(None).unwrap().iter().find(|i| i.raw_content == content).unwrap().id
+    }
+
+    // A headless run cannot see the window close, so this checks the popup was not opened again:
+    // opening resets the search, closing leaves it alone.
+    #[test]
+    fn asking_for_the_popup_while_it_is_open_closes_it_instead_of_reopening_it() {
+        let (dir, db, mut rt) = start("show-toggle", |_| {});
+        rt.update(|s, tx| s.serve(Request::Show, tx));
+        assert!(rt.state.shown);
+        rt.state.query = TextEdit::new("typed");
+        rt.update(|s, tx| s.serve(Request::Show, tx));
+        assert_eq!(rt.state.query.text, "typed");
+        finish(dir, db, rt);
+    }
+
+    #[test]
+    fn asking_for_the_popup_while_it_is_closed_opens_and_resets_it() {
+        let (dir, db, mut rt) = start("show-open", |_| {});
+        rt.state.query = TextEdit::new("typed");
+        rt.update(|s, tx| s.serve(Request::Show, tx));
+        assert_eq!((rt.state.shown, rt.state.query.text.as_str()), (true, ""));
+        finish(dir, db, rt);
     }
 
     #[test]
