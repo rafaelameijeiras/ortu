@@ -132,6 +132,15 @@ sensitive if your history contains secrets.
   password changes nothing. A file asking for settings beyond what the app accepts
   (memory above 256 MiB, for example) is refused before any work is done.
 - The Tauri front end cannot open these files; use the native app.
+- **Opening one outside Ortu.** `scripts/open-backup.py` decrypts a protected backup
+  with the password (it needs `pip install argon2-cffi cryptography`). By default it
+  prints only the counts; `--show` prints the entries and `-o out.json` writes the
+  decrypted JSON, readable only by you and never overwriting a file. What it prints or
+  writes holds your sealed entries **in clear**, so delete it when you are done.
+  The format, for any other tool: Argon2id (`memory_kib`, `iterations`, `parallelism`
+  and base64 `salt` from the header, 32-byte output) gives the key; `data` is the
+  base64 AES-256-GCM ciphertext with its tag at the end, opened with the base64
+  `nonce` and the associated data `ortu-backup-v1`.
 
 ## Autostart & updates
 
