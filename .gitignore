@@ -11,3 +11,6 @@ vite.config.ts.timestamp-*
 
 # Claude Code local settings (machine-specific)
 .claude/
+
+# Local skill registry of the coding agent (machine-specific)
+.atl/
