@@ -1834,36 +1834,38 @@ impl ClipboardDB {
     // --- Backup & Restore ---
 
     pub fn get_all_data_json(&self, selected_groups: Option<Vec<String>>) -> Result<String> {
+        self.get_data_json(selected_groups, false)
+    }
+
+    /// The backup's JSON of the entries in `selected_groups`, plus those in no group when
+    /// `ungrouped` is set. No group and no `ungrouped` means everything.
+    pub fn get_data_json(&self, selected_groups: Option<Vec<String>>, ungrouped: bool) -> Result<String> {
         let conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
 
+        let names = selected_groups.unwrap_or_default();
+        let everything = names.is_empty() && !ungrouped;
+        const COLUMNS: &str = "h.id, h.content_type, h.raw_content, h.category, h.is_permanent, h.created_at, h.description, COALESCE(h.is_manual, 0), COALESCE(h.is_sensitive, 0)";
+
         // 1. Determine which items to fetch
-        let sql = if let Some(ref groups) = selected_groups {
-            if groups.is_empty() {
-                "SELECT DISTINCT h.id, h.content_type, h.raw_content, h.category, h.is_permanent, h.created_at, h.description, COALESCE(h.is_manual, 0), COALESCE(h.is_sensitive, 0)
-                  FROM history h"
-            } else {
-                "SELECT DISTINCT h.id, h.content_type, h.raw_content, h.category, h.is_permanent, h.created_at, h.description, COALESCE(h.is_manual, 0), COALESCE(h.is_sensitive, 0)
-                  FROM history h
-                  JOIN item_groups ig ON h.id = ig.item_id
-                  JOIN groups g ON ig.group_id = g.id
-                  WHERE g.name IN "
-            }
+        let params_vec: Vec<String> = names.clone();
+        let final_sql = if everything {
+            format!("SELECT {COLUMNS} FROM history h")
+        } else if names.is_empty() {
+            format!(
+                "SELECT {COLUMNS} FROM history h
+                 WHERE NOT EXISTS (SELECT 1 FROM item_groups ig WHERE ig.item_id = h.id)"
+            )
         } else {
-            "SELECT id, content_type, raw_content, category, is_permanent, created_at, description, COALESCE(is_manual, 0), COALESCE(is_sensitive, 0) FROM history"
+            let placeholders: Vec<String> = names.iter().map(|_| "?".to_string()).collect();
+            let or_ungrouped = if ungrouped { " OR ig.item_id IS NULL" } else { "" };
+            format!(
+                "SELECT DISTINCT {COLUMNS} FROM history h
+                 LEFT JOIN item_groups ig ON h.id = ig.item_id
+                 LEFT JOIN groups g ON ig.group_id = g.id
+                 WHERE g.name IN ({}){or_ungrouped}",
+                placeholders.join(",")
+            )
         };
-
-        let mut final_sql = sql.to_string();
-        let mut params_vec: Vec<String> = Vec::new();
-
-        if let Some(ref groups) = selected_groups {
-            if !groups.is_empty() {
-                let placeholders: Vec<String> = groups.iter().map(|_| "?".to_string()).collect();
-                if final_sql.ends_with("IN ") {
-                    final_sql = format!("{} ({})", final_sql, placeholders.join(","));
-                    params_vec = groups.clone();
-                }
-            }
-        }
 
         let mut stmt = conn.prepare(&final_sql)?;
         let params = rusqlite::params_from_iter(params_vec.iter());
@@ -1917,27 +1919,19 @@ impl ClipboardDB {
             }
         }
 
-        // 3. Get relevant groups
-        let group_sql = if let Some(ref groups) = selected_groups {
-            if !groups.is_empty() {
-                let placeholders: Vec<String> = groups.iter().map(|_| "?".to_string()).collect();
-                format!(
-                    "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups WHERE name IN ({})",
-                    placeholders.join(",")
-                )
-            } else {
-                "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups".to_string()
-            }
-        } else {
+        // 3. Get relevant groups: all of them, none for the ungrouped alone, or the selected ones.
+        let group_sql = if everything {
             "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups".to_string()
+        } else {
+            let placeholders: Vec<String> = names.iter().map(|_| "?".to_string()).collect();
+            format!(
+                "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups WHERE name IN ({})",
+                placeholders.join(",")
+            )
         };
 
         let mut stmt_grp = conn.prepare(&group_sql)?;
-        let grp_params_vec: Vec<String> = if let Some(ref groups) = selected_groups {
-            groups.clone()
-        } else {
-            Vec::new()
-        };
+        let grp_params_vec: Vec<String> = if everything { Vec::new() } else { names.clone() };
         let grp_params = rusqlite::params_from_iter(grp_params_vec.iter());
 
         let groups_iter = stmt_grp.query_map(grp_params, |row| {
@@ -2077,7 +2071,19 @@ impl ClipboardDB {
         password: Option<&str>,
         key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
     ) -> std::result::Result<(), String> {
-        let json = self.get_all_data_json(groups).map_err(|e| e.to_string())?;
+        self.backup_selection_to_file(path, groups, false, password, key)
+    }
+
+    /// As `backup_to_file_with`, and the entries in no group too when `ungrouped` is set.
+    pub fn backup_selection_to_file(
+        &self,
+        path: &std::path::Path,
+        groups: Option<Vec<String>>,
+        ungrouped: bool,
+        password: Option<&str>,
+        key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
+    ) -> std::result::Result<(), String> {
+        let json = self.get_data_json(groups, ungrouped).map_err(|e| e.to_string())?;
         let file = match password {
             Some(password) => {
                 // The password is checked first, so an empty one fails before any secret is opened.
@@ -2935,6 +2941,36 @@ mod tests {
         drop((db, other));
         std::fs::remove_dir_all(dir).unwrap();
         std::fs::remove_dir_all(other_dir).unwrap();
+    }
+
+    #[test]
+    fn a_backup_can_hold_only_the_entries_in_no_group_or_those_plus_some_groups() {
+        let db = ClipboardDB::from_connection(Connection::open_in_memory().unwrap()).unwrap();
+        for (text, group) in [("loose", None), ("also loose", None), ("at work", Some("Work")), ("at home", Some("Home"))] {
+            let id = db.insert_item(text.into(), None).unwrap();
+            if let Some(group) = group {
+                db.create_group(group.into()).unwrap();
+                db.add_to_group(id, group.into()).unwrap();
+            }
+        }
+        let read = |groups: Option<Vec<String>>, ungrouped: bool| {
+            let backup: BackupData = serde_json::from_str(&db.get_data_json(groups, ungrouped).unwrap()).unwrap();
+            let mut texts: Vec<String> = backup.history.into_iter().map(|i| i.raw_content).collect();
+            texts.sort();
+            let mut groups: Vec<String> = backup.groups.into_iter().map(|g| g.name).collect();
+            groups.sort();
+            (texts, groups)
+        };
+        // Only what is in no group, and no group at all.
+        assert_eq!(read(Some(vec![]), true), (vec!["also loose".to_string(), "loose".to_string()], Vec::<String>::new()));
+        // Those and a group, with only that group's definition.
+        let (texts, groups) = read(Some(vec!["Work".into()]), true);
+        assert_eq!(texts, ["also loose", "at work", "loose"]);
+        assert_eq!(groups, ["Work"]);
+        // What already worked: a group alone, and everything.
+        assert_eq!(read(Some(vec!["Home".into()]), false).0, ["at home"]);
+        assert_eq!(read(Some(vec![]), false).0.len(), 4);
+        assert_eq!(read(None, false).1, ["Home", "Work"]);
     }
 
     #[test]

@@ -100,7 +100,9 @@ Inside that directory:
 
 ## Backup & restore
 
-- **Backup** writes a JSON file containing history + groups.
+- **Backup** writes a JSON file containing history + groups. In the native app it can be
+  everything, some groups, the entries that are in no group ("Not in a group"), or the
+  entries of no group plus some groups.
 - **Restore** supports **merge** (keep existing, add new) or **replace**
   (clear, then import).
 - **Export** writes plain text for a single group or the whole history.

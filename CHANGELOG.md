@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   typed, so the dialog no longer changes size at the first letter.
 
 ### Added
+- Native app, export: a "Not in a group" choice writes only the entries that are in no group,
+  alone or together with ticked groups.
 - Native app: an eye on every password field shows or hides what was typed.
 
 ### Fixed

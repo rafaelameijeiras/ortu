@@ -9,8 +9,9 @@ use crate::icons;
 use crate::ui::{icon_button, rule, small};
 
 pub enum Transfer {
-    /// "Backup": the ticked groups; none ticked means all data.
-    Backup(Vec<String>),
+    /// "Backup": the ticked groups, and whether the entries in no group go too; nothing ticked
+    /// means all data.
+    Backup(Vec<String>, bool),
     /// "Restore": whether it replaces instead of merging, and the file picked so far.
     Restore { replace: bool, file: Option<Picked> },
 }
@@ -131,25 +132,39 @@ fn secret<S: Transfers>(
 
 pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwords, p: Palette) -> El {
     let (heading, go) = match open {
-        Transfer::Backup(_) => ("Export Data", "Export"),
+        Transfer::Backup(..) => ("Export Data", "Export"),
         Transfer::Restore { file: None, .. } => ("Import Data", "Select File"),
         Transfer::Restore { file: Some(_), .. } => ("Import Data", "Change File"),
     };
     let mut choices = col().key("choices").w_full().max_h(210.0).gap(1.0).scroll(ScrollSpec::default());
     match open {
-        Transfer::Backup(ticked) => {
-            let all = choice("export-check-all".into(), "All Data".into(), None, ticked.is_empty(), false, &p)
+        Transfer::Backup(ticked, ungrouped) => {
+            let all = choice("export-check-all".into(), "All Data".into(), None, ticked.is_empty() && !ungrouped, false, &p)
                 .on_press_tx(|s: &mut S, _| {
-                    if let Some(Transfer::Backup(ticked)) = s.transfer() {
+                    if let Some(Transfer::Backup(ticked, ungrouped)) = s.transfer() {
                         ticked.clear();
+                        *ungrouped = false;
                     }
                 });
-            choices = choices.child(all).child(rule(p.overlay.alpha(0.07)));
+            let loose = choice(
+                "export-check-ungrouped".into(),
+                "Not in a group".into(),
+                Some("Entries that are in no group"),
+                *ungrouped,
+                false,
+                &p,
+            )
+            .on_press_tx(|s: &mut S, _| {
+                if let Some(Transfer::Backup(_, ungrouped)) = s.transfer() {
+                    *ungrouped = !*ungrouped;
+                }
+            });
+            choices = choices.child(all).child(loose).child(rule(p.overlay.alpha(0.07)));
             for group in groups {
                 let name = group.clone();
                 let line = choice(format!("export-check-{group}"), group.clone(), None, ticked.contains(group), false, &p);
                 choices = choices.child(line.on_press_tx(move |s: &mut S, _| {
-                    if let Some(Transfer::Backup(ticked)) = s.transfer() {
+                    if let Some(Transfer::Backup(ticked, _)) = s.transfer() {
                         match ticked.iter().position(|g| *g == name) {
                             Some(n) => {
                                 ticked.remove(n);
@@ -197,7 +212,7 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
     };
     let mut panel = col().child(text(heading).font(tok::TextStyle::new(14.0, 600.0)).color(p.fg)).child(choices);
     match open {
-        Transfer::Backup(_) => {
+        Transfer::Backup(..) => {
             panel = panel.child(secret::<S>(&passwords.password, "transfer-password", "Password (optional)", true, |w| &mut w.password, &p));
             // Always there, so the dialog does not change size at the first letter.
             panel = panel.child(secret::<S>(

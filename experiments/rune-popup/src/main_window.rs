@@ -249,7 +249,7 @@ impl Main {
     /// "Backup", with the open group already ticked.
     fn open_backup(&mut self) {
         let group = self.filter.clone().filter(|f| self.list.groups.contains(f));
-        self.open_transfer(Transfer::Backup(group.into_iter().collect()));
+        self.open_transfer(Transfer::Backup(group.into_iter().collect(), false));
     }
 
     /// Writes to the chosen file and says how it went; true once written.
@@ -297,12 +297,12 @@ impl Main {
 
     /// Writes the backup, unless its dialog was cancelled while the file was being chosen.
     fn backup(&mut self, chosen: FileDialogResult) {
-        let Some(Transfer::Backup(groups)) = &self.transfer else { return };
-        let groups = groups.clone();
+        let Some(Transfer::Backup(groups, ungrouped)) = &self.transfer else { return };
+        let (groups, ungrouped) = (groups.clone(), *ungrouped);
         let password = self.passwords.entered().map(str::to_owned);
         let dir = self.data_dir.clone();
         let written = self.write_chosen(chosen, "Export successful", |db, path| {
-            db.backup_to_file_with(&path, Some(groups), password.as_deref(), || crypto::get_or_create_key(&dir))
+            db.backup_selection_to_file(&path, Some(groups), ungrouped, password.as_deref(), || crypto::get_or_create_key(&dir))
         });
         if written {
             self.close_transfer();
@@ -813,7 +813,7 @@ impl Transfers for Main {
 
     fn choose_file(&mut self, tx: &mut Tx) {
         match self.transfer {
-            Some(Transfer::Backup(_)) => {
+            Some(Transfer::Backup(..)) => {
                 if !self.passwords.match_up() {
                     self.notify("The passwords do not match");
                     return;
@@ -2315,6 +2315,40 @@ mod tests {
         let written = std::fs::read_to_string(path).unwrap();
         assert!(written.contains("at work") && written.contains("at home"));
         assert!(w.shows("Export successful") && !w.shows("Export Data"));
+        w.close();
+    }
+
+    #[test]
+    fn backup_can_hold_only_the_entries_in_no_group() {
+        let mut w = two_groups("backup-ungrouped");
+        w.db.insert_item("loose".into(), None).unwrap();
+        w.menu("menu-backup");
+        assert!(w.shows("Not in a group") && w.shows("Entries that are in no group"));
+        w.click("export-check-ungrouped");
+        w.click("transfer-go");
+        let path = w.dir.join("loose.json");
+        w.choose(Some(path.clone()));
+        let written = std::fs::read_to_string(path).unwrap();
+        assert!(written.contains("loose") && !written.contains("at work") && !written.contains("at home"));
+
+        // Together with a group, and "All Data" clears it again.
+        w.menu("menu-backup");
+        w.click("export-check-ungrouped");
+        w.click("export-check-Work");
+        w.click("transfer-go");
+        let path = w.dir.join("both.json");
+        w.choose(Some(path.clone()));
+        let written = std::fs::read_to_string(path).unwrap();
+        assert!(written.contains("loose") && written.contains("at work") && !written.contains("at home"));
+
+        w.menu("menu-backup");
+        w.click("export-check-ungrouped");
+        w.click("export-check-all");
+        w.click("transfer-go");
+        let path = w.dir.join("everything.json");
+        w.choose(Some(path.clone()));
+        let written = std::fs::read_to_string(path).unwrap();
+        assert!(written.contains("loose") && written.contains("at work") && written.contains("at home"));
         w.close();
     }
 
