@@ -2063,8 +2063,22 @@ impl ClipboardDB {
         path: &std::path::Path,
         groups: Option<Vec<String>>,
     ) -> std::result::Result<(), String> {
+        self.backup_to_file_with(path, groups, None)
+    }
+
+    /// As `backup_to_file`; with a password the whole file is encrypted.
+    pub fn backup_to_file_with(
+        &self,
+        path: &std::path::Path,
+        groups: Option<Vec<String>>,
+        password: Option<&str>,
+    ) -> std::result::Result<(), String> {
         let json = self.get_all_data_json(groups).map_err(|e| e.to_string())?;
-        std::fs::write(path, json).map_err(|e| e.to_string())
+        let file = match password {
+            Some(password) => crate::crypto::seal_backup(password, &json)?,
+            None => json,
+        };
+        std::fs::write(path, file).map_err(|e| e.to_string())
     }
 
     /// Restores a backup file ("merge" or "replace") and encrypts what lands in a secure group.
@@ -2074,7 +2088,25 @@ impl ClipboardDB {
         mode: &str,
         key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
     ) -> std::result::Result<(), String> {
-        let json = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        self.restore_from_file_with(path, mode, key, None)
+    }
+
+    /// As `restore_from_file`; a file made with a password needs it, and one made without
+    /// ignores it. Nothing is read from the database or changed before the file opens.
+    pub fn restore_from_file_with(
+        &self,
+        path: &std::path::Path,
+        mode: &str,
+        key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
+        password: Option<&str>,
+    ) -> std::result::Result<(), String> {
+        let file = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let json = if crate::crypto::is_protected_backup(&file) {
+            let password = password.ok_or("this backup is protected by a password")?;
+            crate::crypto::open_backup(password, &file)?
+        } else {
+            file
+        };
         let backup: BackupData = serde_json::from_str(&json).map_err(|e| e.to_string())?;
         // The key comes first: without it a secure group's entries would be written in clear.
         let secure = backup.groups.iter().any(|g| g.is_secure)
@@ -2790,6 +2822,65 @@ mod tests {
         let undated = |json: &str| json.split("\"exported_at\"").next().unwrap().to_owned();
         assert_eq!(undated(&written), undated(&expected));
         assert!(!written.contains("hunter2"));
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_backup_with_a_password_is_unreadable_and_restores_with_it() {
+        let (dir, db) = on_disk("backup-password");
+        db.insert_item("alpha-clear".into(), None).unwrap();
+        let id = db.insert_item("hunter2".into(), None).unwrap();
+        db.set_item_sensitive(id, true, || Ok([7; 32])).unwrap();
+        db.create_group("Work".into()).unwrap();
+        let file = dir.join("protected.json");
+        db.backup_to_file_with(&file, Some(vec![]), Some("open sesame")).unwrap();
+        let written = std::fs::read_to_string(&file).unwrap();
+        assert!(crate::crypto::is_protected_backup(&written));
+        assert!(!written.contains("alpha-clear") && !written.contains("Work") && !written.contains("hunter2"));
+        // Into an empty database, as on another machine.
+        let (other_dir, other) = on_disk("backup-password-other");
+        other.restore_from_file_with(&file, "merge", || Ok([9; 32]), Some("open sesame")).unwrap();
+        assert!(contents(&other).contains(&"alpha-clear".to_string()));
+        assert_eq!(other.get_categories().unwrap(), ["Work"]);
+        drop((db, other));
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(other_dir).unwrap();
+    }
+
+    #[test]
+    fn a_protected_backup_with_no_or_a_wrong_password_changes_nothing() {
+        let (dir, db) = on_disk("restore-password");
+        db.insert_item("alpha".into(), None).unwrap();
+        let file = dir.join("protected.json");
+        db.backup_to_file_with(&file, Some(vec![]), Some("right")).unwrap();
+        db.insert_item("mine".into(), None).unwrap();
+        let before = contents(&db);
+        let no_key = || -> Result<[u8; 32], String> { panic!("the key is not needed before the password") };
+        for mode in ["merge", "replace"] {
+            let missing = db.restore_from_file_with(&file, mode, no_key, None).unwrap_err();
+            assert_eq!(missing, "this backup is protected by a password");
+            let wrong = db.restore_from_file_with(&file, mode, no_key, Some("wrong")).unwrap_err();
+            assert_eq!(wrong, "wrong password, or the file is damaged");
+            assert_eq!(contents(&db), before);
+        }
+        // The old entry point cannot open it either, and says why.
+        let old = db.restore_from_file(&file, "merge", no_key).unwrap_err();
+        assert_eq!(old, "this backup is protected by a password");
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_plain_backup_still_restores_and_ignores_a_password_typed_for_it() {
+        let (dir, db) = on_disk("restore-plain-password");
+        db.insert_item("alpha".into(), None).unwrap();
+        let file = dir.join("plain.json");
+        db.backup_to_file_with(&file, Some(vec![]), None).unwrap();
+        assert!(!crate::crypto::is_protected_backup(&std::fs::read_to_string(&file).unwrap()));
+        db.restore_from_file_with(&file, "replace", || Ok([7; 32]), Some("unneeded")).unwrap();
+        assert_eq!(contents(&db), ["alpha"]);
+        assert_eq!(db.backup_to_file_with(&file, Some(vec![]), Some("")), Err("the password is empty".to_string()));
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
     }

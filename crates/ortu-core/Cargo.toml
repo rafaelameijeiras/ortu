@@ -12,6 +12,7 @@ rusqlite = { version = "0.37.0", features = ["bundled"] }
 chrono = "0.4.42"
 base64 = "0.22"
 aes-gcm = "0.10"
+argon2 = "0.5"
 getrandom = "0.2"
 sha2 = "0.10"
 # x11rb instead of the default libxdo backend: libxdo's soname differs between
