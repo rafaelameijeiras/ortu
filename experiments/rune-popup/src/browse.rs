@@ -448,11 +448,11 @@ mod tests {
     #[test]
     fn a_rebound_key_does_what_the_old_one_did_and_the_old_one_stops() {
         let mut keys = Keymap::default();
-        keys.set("pin", "mod+k").unwrap();
+        keys.set("pin", "mod+y").unwrap();
         keys.set("back", "q").unwrap();
         keys.set("use_nth", "alt").unwrap();
         let ev = |key: Key, mods: Mods| KeyEvent { key, mods };
-        assert_eq!(action_with(&keys, &ev(Key::Command('k'), crate::keymap::primary()), LIST), Some(Action::Pin));
+        assert_eq!(action_with(&keys, &ev(Key::Command('y'), crate::keymap::primary()), LIST), Some(Action::Pin));
         assert_eq!(action_with(&keys, &ev(Key::Command('p'), crate::keymap::primary()), LIST), None);
         assert_eq!(action_with(&keys, &ev(Key::Text("q".into()), none()), LIST), Some(Action::Close));
         assert_eq!(action_with(&keys, &ev(Key::Escape, none()), LIST), None);
@@ -486,7 +486,7 @@ mod tests {
         let inside = Context { in_group: true, ..LIST };
         assert_eq!(main_action(&KeyEvent { key: Key::Command('c'), mods: ctrl() }, inside), Some(Action::File));
         let selected = Context { selection: true, ..LIST };
-        assert_eq!(main_action(&KeyEvent { key: Key::Command('c'), mods: command() }, selected), Some(Action::File));
+        assert_eq!(main_action(&KeyEvent { key: Key::Command('c'), mods: crate::keymap::primary() }, selected), Some(Action::File));
         assert_eq!(main_action(&KeyEvent { key: Key::Escape, mods: none() }, inside), Some(Action::Close));
         assert_eq!(main_action(&KeyEvent { key: Key::Backspace, mods: none() }, inside), None);
         for c in ['t', 'i', 'f', '0'] {
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn command_c_copies_unless_the_search_field_has_a_selection() {
         assert_eq!(chord('c', LIST), Some(Action::Copy));
-        assert_eq!(press(Key::Command('c'), command(), LIST), Some(Action::Copy));
+        assert_eq!(press(Key::Command('c'), crate::keymap::primary(), LIST), Some(Action::Copy));
         assert_eq!(chord('c', Context { selection: true, ..LIST }), None);
     }
 
@@ -530,7 +530,7 @@ mod tests {
         assert_eq!(chord('l', LIST), Some(Action::Preview));
         assert_eq!(chord('p', LIST), Some(Action::Pin));
         assert_eq!(press(Key::Delete, none(), LIST), Some(Action::Delete));
-        assert_eq!(press(Key::Backspace, command(), LIST), Some(Action::Delete));
+        assert_eq!(press(Key::Backspace, crate::keymap::super_key(), LIST), Some(Action::Delete));
         // Ctrl+Backspace deletes a word of the search.
         assert_eq!(press(Key::Backspace, crate::keymap::control(), LIST), None);
     }
@@ -538,7 +538,7 @@ mod tests {
     #[test]
     fn command_s_stacks_and_command_0_resets_the_size() {
         assert_eq!(chord('s', LIST), Some(Action::Stack));
-        assert_eq!(press(Key::Command('S'), command(), LIST), Some(Action::Stack));
+        assert_eq!(press(Key::Command('S'), crate::keymap::primary(), LIST), Some(Action::Stack));
         for mode in [Mode::List, Mode::Preview, Mode::Confirm, Mode::Picker] {
             assert_eq!(chord('0', Context { mode, ..LIST }), Some(Action::ResetSize));
         }
@@ -549,7 +549,7 @@ mod tests {
         for mode in [Mode::List, Mode::Preview, Mode::Confirm, Mode::Picker] {
             assert_eq!(chord(',', Context { mode, ..LIST }), Some(Action::Settings));
         }
-        assert_eq!(press(Key::Command(','), command(), LIST), Some(Action::Settings));
+        assert_eq!(press(Key::Command(','), crate::keymap::primary(), LIST), Some(Action::Settings));
         assert_eq!(press(Key::Text(",".into()), none(), LIST), None);
     }
 
@@ -558,7 +558,7 @@ mod tests {
         for mode in [Mode::List, Mode::Preview, Mode::Confirm, Mode::Picker] {
             assert_eq!(chord('.', Context { mode, ..LIST }), Some(Action::Main));
         }
-        assert_eq!(press(Key::Command('.'), command(), LIST), Some(Action::Main));
+        assert_eq!(press(Key::Command('.'), crate::keymap::primary(), LIST), Some(Action::Main));
         assert_eq!(press(Key::Text(".".into()), none(), LIST), None);
         // The main window is already that window: it leaves the key alone.
         assert_eq!(main_action(&KeyEvent { key: Key::Command('.'), mods: command() }, LIST), None);

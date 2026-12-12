@@ -350,3 +350,13 @@ pub fn control() -> rune::Mods {
         rune::Mods { cmd: true, ctrl: true, ..rune::Mods::default() }
     }
 }
+
+/// The modifiers of a press of the Super key: Cmd on macOS, the Windows or logo key elsewhere.
+#[cfg(test)]
+pub fn super_key() -> rune::Mods {
+    if cfg!(target_os = "macos") {
+        rune::Mods { cmd: true, logo: true, ..rune::Mods::default() }
+    } else {
+        rune::Mods { logo: true, ..rune::Mods::default() }
+    }
+}
