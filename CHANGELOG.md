@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.5.0-beta.1] - 2026-12-12
+## [2.5.0] - 2026-12-13
 
 ### Added
 - Native app: a config file, `~/.config/ortu/config.toml` (`%APPDATA%\com.ortu.clipboard\config.toml`
@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Native app: the Help tab lists the keys in force, so it follows the config file.
+- Native app, Settings: a setting fixed by the config file is marked with an accented card and
+  a "Fixed in config.toml" badge; clicking it changes nothing and shows no extra message.
 
 ## [2.4.0] - 2026-12-12
 
