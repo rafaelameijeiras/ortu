@@ -278,7 +278,7 @@ pub fn default_conf() -> String {
          # It is read when Ortu starts. A value written here always wins: it is applied at every\n\
          # start and Settings shows it as fixed. Remove the line to give Settings control again.\n\
          # A wrong value or an unknown name is reported on stderr and ignored.\n\
-         # Uncomment only what you want to change.\n",
+         # Uncomment only what you want to change, and uncomment its [section] line too.\n",
     );
     let mut section = "";
     for setting in SETTINGS {

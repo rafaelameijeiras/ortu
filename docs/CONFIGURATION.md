@@ -87,6 +87,21 @@ and for keeping them in a dotfiles repository.
 | Windows | `%APPDATA%\com.ortu.clipboard\config.toml` |
 | Any | The file named by the `ORTU_CONFIG` environment variable |
 
+`ORTU_CONFIG` is looked at first, then `$XDG_CONFIG_HOME`, then `~/.config`. If the file does
+not exist, Ortu runs without one; nothing is created for you.
+
+**Quick start**
+
+```sh
+mkdir -p ~/.config/ortu
+ortu --default-conf > ~/.config/ortu/config.toml   # every value commented out
+$EDITOR ~/.config/ortu/config.toml                 # uncomment what you want to change
+```
+
+Then restart Ortu. On macOS the binary is `/Applications/Ortu.app/Contents/MacOS/ortu`, which
+is not on the `PATH`; use the full path. To see the warnings below, start Ortu from a terminal
+(`ortu --hidden`) instead of from the Dock or a login item.
+
 - It is read **once, when Ortu starts**; restart Ortu after editing it.
 - **The file wins.** What it sets is written over the stored setting at every start, and
   Settings shows that setting as "Fixed in config.toml" and refuses to change it. Remove the
@@ -107,7 +122,7 @@ and for keeping them in a dotfiles repository.
 # It is read when Ortu starts. A value written here always wins: it is applied at every
 # start and Settings shows it as fixed. Remove the line to give Settings control again.
 # A wrong value or an unknown name is reported on stderr and ignored.
-# Uncomment only what you want to change.
+# Uncomment only what you want to change, and uncomment its [section] line too.
 
 # [shortcuts]
 # Open the popup from any application. Windows default: "Alt+V"

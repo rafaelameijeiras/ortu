@@ -232,9 +232,9 @@ fn heading(title: &str, p: &Palette) -> El {
     words(title.to_uppercase(), 10.0, 600.0, p.fg.alpha(0.4))
 }
 
-/// A description, with a note when the config file fixes the setting.
-fn note(db_key: &str, description: &str) -> String {
-    if config::locked(db_key) { format!("{description} {}", config::FIXED_NOTE) } else { description.to_owned() }
+/// The edge of a card: accented when the config file fixes the setting it holds.
+fn fixed_edge(card: El, db_key: &str, p: &Palette) -> El {
+    if config::locked(db_key) { card.fill(p.accent.alpha(0.1)).border(1.5, p.accent) } else { card }
 }
 
 fn named(title: &str, description: &str, p: &Palette) -> El {
@@ -244,6 +244,17 @@ fn named(title: &str, description: &str, p: &Palette) -> El {
         .gap(2.0)
         .child(words(title, 13.0, 500.0, p.fg.alpha(0.85)))
         .child(words(description, 11.0, 400.0, p.fg.alpha(0.5)))
+}
+
+/// The pill that marks a setting fixed by the config file.
+fn badge(p: &Palette) -> El {
+    row().h(20.0).px(8.0).radius(10.0).center().fill(p.accent).child(text(config::FIXED_NOTE).font(tok::TextStyle::new(11.0, 700.0)).color(p.on_accent))
+}
+
+/// Title and description; a setting the config file fixes gets its own accented line saying so.
+fn named_for(db_key: &str, title: &str, description: &str, p: &Palette) -> El {
+    let base = named(title, description, p);
+    if config::locked(db_key) { base.child(row().child(badge(p))) } else { base }
 }
 
 fn switch(db: &ClipboardDB, setting: &'static Toggle, p: &Palette) -> El {
@@ -261,7 +272,7 @@ fn switch(db: &ClipboardDB, setting: &'static Toggle, p: &Palette) -> El {
             s.set(setting.key, value);
         })
         .child(knob);
-    card(p).child(named(setting.title, &note(setting.key, setting.description), p)).child(track)
+    fixed_edge(card(p), setting.key, p).child(named_for(setting.key, setting.title, setting.description, p)).child(track)
 }
 
 /// One button of a set where a single one is chosen.
@@ -376,8 +387,8 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
         .w_full()
         .gap(8.0)
         .child(heading("Appearance", p))
-        .child(card(p).child(named("Theme", &note(prefs::THEME, "System follows your OS appearance."), p)).child(themes))
-        .child(card(p).child(named("Accent color", &note(prefs::ACCENT, "Used for selections and labels."), p)).child(accents));
+        .child(fixed_edge(card(p), prefs::THEME, p).child(named_for(prefs::THEME, "Theme", "System follows your OS appearance.", p)).child(themes))
+        .child(fixed_edge(card(p), prefs::ACCENT, p).child(named_for(prefs::ACCENT, "Accent color", "Used for selections and labels.", p)).child(accents));
     let scale = prefs::popup_scale(db);
     let mut scales = segments(p);
     for (value, label) in prefs::POPUP_SCALES {
@@ -385,8 +396,8 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
         let button = segment(format!("scale-{value}"), label, on, p);
         scales = scales.child(button.on_press(move |s: &mut Settings| s.set(prefs::POPUP_SCALE, value)));
     }
-    let size = col().w_full().padding(14.0).gap(10.0).radius(12.0).fill(p.surface).border(1.0, p.overlay.alpha(0.08))
-        .child(named("Size", &note(prefs::POPUP_SCALE, "Text and icons of the popup, for high resolution screens."), p))
+    let size = fixed_edge(col().w_full().padding(14.0).gap(10.0).radius(12.0).fill(p.surface).border(1.0, p.overlay.alpha(0.08)), prefs::POPUP_SCALE, p)
+        .child(named_for(prefs::POPUP_SCALE, "Size", "Text and icons of the popup, for high resolution screens.", p))
         .child(row().child(scales));
     let mut popup = col()
         .w_full()
@@ -403,7 +414,7 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
             chords = chords.child(button.on_press(move |s: &mut Settings| s.set(prefs::PASTE_SHORTCUT, value)));
         }
         let about = "Keys sent to paste text. Shift+Insert also works in terminals; choose Ctrl+V for apps that ignore it.";
-        popup = popup.child(card(p).key(prefs::PASTE_SHORTCUT).child(named("Paste shortcut", &note(prefs::PASTE_SHORTCUT, about), p)).child(chords));
+        popup = popup.child(fixed_edge(card(p), prefs::PASTE_SHORTCUT, p).key(prefs::PASTE_SHORTCUT).child(named_for(prefs::PASTE_SHORTCUT, "Paste shortcut", about, p)).child(chords));
     }
     let group = |title: &str| col().w_full().gap(8.0).child(heading(title, p));
     let mut part = col().w_full().gap(20.0);
@@ -412,7 +423,7 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
     }
     if config::locked_count() > 0 {
         let said = format!("{} settings are fixed in {}.", config::locked_count(), config::path().display());
-        part = part.child(words(said, 11.0, 400.0, p.fg.alpha(0.5)));
+        part = part.child(words(said, 12.0, 600.0, p.accent));
     }
     if s.blocked {
         part = part.child(words(config::FIXED_NOTE, 12.0, 600.0, p.accent));
@@ -449,8 +460,8 @@ fn shortcuts(s: &Settings, p: &Palette) -> El {
             .label(hotkey.title)
             .child(text(shown).font(tok::TextStyle::new(12.0, 600.0)).color(ink))
             .on_press(move |s: &mut Settings| s.capture(n));
-        let about = note(hotkey.key, &format!("Default: {}", hotkey.default_keys()));
-        part = part.child(card(p).child(named(hotkey.title, &about, p)).child(button));
+        let about = format!("Default: {}", hotkey.default_keys());
+        part = part.child(fixed_edge(card(p), hotkey.key, p).child(named_for(hotkey.key, hotkey.title, &about, p)).child(button));
     }
     if let Some(error) = &s.refused {
         part = part.child(words(error.clone(), 12.0, 600.0, p.accent));
