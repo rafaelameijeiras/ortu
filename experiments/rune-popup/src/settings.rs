@@ -47,8 +47,6 @@ pub struct Settings {
     capturing: Option<usize>,
     /// Why the last one typed was not taken.
     refused: Option<String>,
-    /// A change the config file does not allow was tried.
-    blocked: bool,
 }
 
 impl Settings {
@@ -81,11 +79,10 @@ impl Settings {
         }
     }
 
-    /// Whether the config file fixes this setting; if it does, the change is refused and says so.
+    /// Whether the config file fixes this setting; if it does, the change is refused. The card
+    /// already carries the badge, so nothing else is said.
     fn fixed(&mut self, key: &str) -> bool {
-        let fixed = config::locked(key);
-        self.blocked = fixed;
-        fixed
+        config::locked(key)
     }
 
     fn set(&mut self, key: &'static str, value: &str) {
@@ -207,7 +204,7 @@ fn app(db: Arc<ClipboardDB>, popup: AppHandle<Popup>) -> App<Settings> {
         .init(move || {
             let max = prefs::retention_max(&db);
             let custom = TextEdit::new(if prefs::is_preset(max) { String::new() } else { max.to_string() });
-            Settings { db, popup, me, help: false, offset: Rc::default(), failed: false, custom, notice: None, capturing: None, refused: None, blocked: false }
+            Settings { db, popup, me, help: false, offset: Rc::default(), failed: false, custom, notice: None, capturing: None, refused: None }
         })
 }
 
@@ -348,7 +345,7 @@ fn history(s: &Settings, p: &Palette) -> El {
         .child(custom)
         .child(words(format!("{kept} Pinned items and items in your groups are always kept."), 11.0, 400.0, p.fg.alpha(0.5)));
     if config::locked(prefs::RETENTION_DAYS) || config::locked(prefs::RETENTION_MAX) {
-        body = body.child(words(config::FIXED_NOTE, 11.0, 600.0, p.accent));
+        body = body.child(row().child(badge(p)));
     }
     if let Some(notice) = &s.notice {
         body = body.child(words(notice.clone(), 12.0, 600.0, p.accent));
@@ -424,9 +421,6 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
     if config::locked_count() > 0 {
         let said = format!("{} settings are fixed in {}.", config::locked_count(), config::path().display());
         part = part.child(words(said, 12.0, 600.0, p.accent));
-    }
-    if s.blocked {
-        part = part.child(words(config::FIXED_NOTE, 12.0, 600.0, p.accent));
     }
     part.child(group("Groups").child(switch(db, &prefs::HIDE_GROUPED, p)))
         .child(appearance)
@@ -669,7 +663,7 @@ mod tests {
     }
 
     #[test]
-    fn a_setting_fixed_by_the_config_file_cannot_be_changed_and_says_so() {
+    fn a_setting_fixed_by_the_config_file_cannot_be_changed_and_is_marked_only_on_its_card() {
         config::TEST_LOCKED.with(|keys| keys.borrow_mut().extend(["paste_on_select", "theme", "retention_days"]));
         let mut w = Windows::open("fixed", |db| db.set_setting("theme", "light").unwrap());
         w.click("paste_on_select");
@@ -679,7 +673,8 @@ mod tests {
         w.click("retention-days-30");
         assert_eq!(w.stored("retention_days"), None);
         let said = texts(&w.settings).join("\n");
-        assert!(said.contains(config::FIXED_NOTE), "{said}");
+        // One badge on each fixed card; trying to change them adds no message of its own.
+        assert_eq!(said.matches(config::FIXED_NOTE).count(), 3, "{said}");
         // What the file leaves alone still changes.
         w.click("auto_mask_secrets");
         assert_eq!(w.stored("auto_mask_secrets").as_deref(), Some("1"));
