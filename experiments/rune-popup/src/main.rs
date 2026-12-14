@@ -1381,6 +1381,16 @@ fn popup_app(data_dir: PathBuf, db: Arc<ClipboardDB>, setup: Option<fn(&mut Popu
         })
 }
 
+/// What a request that found no instance does. `None` refuses it; `Some` starts
+/// the app and holds what to ask it once it runs.
+fn cold_start(request: Request) -> Option<Option<Request>> {
+    match request {
+        Request::Show => Some(None),
+        Request::Main | Request::Settings => Some(Some(request)),
+        Request::PasteNext | Request::CopyStack => None,
+    }
+}
+
 fn main() {
     if std::env::args().any(|a| a == "--default-conf") {
         print!("{}", config::default_conf());
@@ -1390,20 +1400,24 @@ fn main() {
     // `--popup` is the installed Tauri app's flag for the popup.
     let arg = std::env::args().skip(1).find(|a| a != "--hidden");
     let arg = arg.map(|a| if a == "--popup" { "--show".to_string() } else { a });
-    if let Some(request) = arg.as_deref().and_then(Request::from_flag) {
-        if let Err(e) = ask(request) {
+    let request = arg.as_deref().and_then(Request::from_flag);
+    let mut then = None;
+    if let Some(request) = request {
+        let Err(e) = ask(request) else { return };
+        let Some(start) = cold_start(request) else {
             eprintln!("no running instance: {e}");
             std::process::exit(1);
-        }
-        return;
+        };
+        then = start;
     }
     // A second instance would record every copy twice and take over the socket.
-    let hidden = std::env::args().any(|a| a == "--hidden");
+    // A window asked for by a flag opens alone, without the popup.
+    let hidden = then.is_some() || std::env::args().any(|a| a == "--hidden");
     if !hidden && ask(Request::Show).is_ok() {
         eprintln!("already running: asked it to show the popup");
         return;
     }
-    let data_dir = arg.map(PathBuf::from).unwrap_or_else(default_data_dir);
+    let data_dir = arg.filter(|_| request.is_none()).map(PathBuf::from).unwrap_or_else(default_data_dir);
     // The Ortu database, unless a data directory is given (the prototype's).
     let db = match open_database(&data_dir) {
         Ok(db) => db,
@@ -1424,6 +1438,19 @@ fn main() {
     }
     config::lock(config.locked());
     keymap::install(config.keymap);
+
+    if let Some(request) = then {
+        // Through the same socket as any other request, as soon as it listens.
+        std::thread::spawn(move || {
+            for _ in 0..100 {
+                if ask(request).is_ok() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            eprintln!("cannot open the window asked for: {}", request.message());
+        });
+    }
 
     rune::run_windows(move |_| {
         let setup: fn(&mut Popup, Waker) = |s, waker| {
@@ -1551,6 +1578,18 @@ mod tests {
         drop(rt);
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_window_flag_with_no_instance_starts_the_app() {
+        use super::{Request, cold_start};
+        assert_eq!(cold_start(Request::Main), Some(Some(Request::Main)));
+        assert_eq!(cold_start(Request::Settings), Some(Some(Request::Settings)));
+        // The popup is what starting already shows.
+        assert_eq!(cold_start(Request::Show), Some(None));
+        // A new instance has an empty stack.
+        assert_eq!(cold_start(Request::PasteNext), None);
+        assert_eq!(cold_start(Request::CopyStack), None);
     }
 
     #[test]

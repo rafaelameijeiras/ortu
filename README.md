@@ -138,7 +138,8 @@ cargo build --release
 ```
 
 Command line: `--show` (popup), `--main`, `--settings`, `--paste-next`,
-`--copy-stack`.
+`--copy-stack`. With Ortu closed, `--main`, `--settings` and `--show` start it;
+`--paste-next` and `--copy-stack` need it running.
 
 ## Differences from upstream
 
