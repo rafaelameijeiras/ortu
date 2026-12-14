@@ -68,8 +68,10 @@ impl Editor {
         Editor { of: None, text: true, content, label, group, error: None }
     }
 
-    pub fn edit(of: Stored, text: bool) -> Editor {
-        let mut content = TextEdit::new(if text { of.raw.as_str() } else { "" });
+    /// `content` is the clear text to edit, or none when only the label changes.
+    pub fn edit(of: Stored, content: Option<String>) -> Editor {
+        let text = content.is_some();
+        let mut content = TextEdit::new(content.as_deref().unwrap_or_default());
         let mut label = TextEdit::new(of.label.as_deref().unwrap_or_default());
         content.focused = text;
         label.focused = !text;

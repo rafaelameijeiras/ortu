@@ -381,13 +381,20 @@ impl Main {
     pub fn edit_entry(&mut self, id: i64) {
         let item = self.db.get_items_by_ids(&[id]).ok().and_then(|mut items| items.pop());
         let Some(entry) = item.map(Entry::from) else { return };
-        if entry.preview == Preview::Sealed {
-            return self.notify("Unmask this item before editing");
-        }
         let text = entry.text;
         let Some(of) = Stored::read(&self.db, id) else { return };
+        // A sealed text is edited in clear; saving seals it again.
+        let content = if text && entry.preview == Preview::Sealed {
+            let dir = &self.data_dir;
+            match self.db.reveal_item(id, || crypto::get_or_create_key(dir)) {
+                Ok(clear) => Some(clear),
+                Err(e) => return self.notify(format!("Failed to edit: {e}")),
+            }
+        } else {
+            text.then(|| of.raw.clone())
+        };
         self.open_dialog();
-        self.editor = Some(Editor::edit(of, text));
+        self.editor = Some(Editor::edit(of, content));
     }
 
     fn open_snippets(&mut self) {
@@ -2826,10 +2833,18 @@ mod tests {
     }
 
     #[test]
-    fn a_masked_entry_cannot_be_edited() {
+    fn a_masked_entry_is_edited_in_clear_and_saved_sealed() {
         let (mut w, id) = masked("edit-masked");
         w.click(&format!("edit-{id}"));
-        assert!(w.shows("Unmask this item before editing") && !w.shows("Edit Item"));
+        assert!(w.shows("Edit Item"));
+        assert_eq!(w.main.state.editor.as_ref().unwrap().content.text, "hunter2");
+        w.typed("-new");
+        w.click("editor-label");
+        w.plain(Key::Enter);
+        assert!(w.shows("Item updated") && !w.shows("Edit Item"));
+        assert!(ortu_core::crypto::is_encrypted(&w.db.get_item_payload(id).unwrap().1));
+        let key = || ortu_core::crypto::get_or_create_key(&w.dir);
+        assert_eq!(w.db.reveal_item(id, key), Ok("hunter2-new".to_string()));
         assert!(!shows_text(&w, "hunter2"));
         w.close();
     }

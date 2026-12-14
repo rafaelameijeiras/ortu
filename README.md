@@ -98,7 +98,8 @@ and the native app use it, so the rules exist once and are tested once.
 - Main window (`--main`, or "Open Ortu" in the tray): groups (create, rename,
   secure, delete), manual entries, editing, masking and revealing, "Copy as",
   snippets, backup, restore (merge or replace), export, and `Ctrl+M` / `Cmd+M`
-  to maximise.
+  to maximise. Masked and secure-group entries are
+  edited in clear and saved encrypted.
 - An **entry menu** with every action of an entry (paste, copy, Copy as, preview,
   edit, pin, stack, group, mask, delete): right click, the `⋮` button,
   `Ctrl+Enter` / `Cmd+Enter`, `Shift+F10` or the Menu key.

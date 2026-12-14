@@ -1375,9 +1375,10 @@ impl ClipboardDB {
         crate::paste::plaintext(&raw_content, key)
     }
 
-    /// Replaces an entry's content and label. A sensitive entry is refused, so
-    /// clear text never lands on one; whatever is in a secure group is only
-    /// written when it can be encrypted.
+    /// Replaces an entry's content and label, from clear text. A sensitive entry,
+    /// or a text one in a secure group, is encrypted before it is written, so the
+    /// clear text never reaches the file. An image or a set of files that is
+    /// sensitive keeps what is stored.
     pub fn edit_item(
         &self,
         id: i64,
@@ -1390,18 +1391,69 @@ impl ClipboardDB {
         }
         let items = self.get_items_by_ids(&[id]).map_err(|e| e.to_string())?;
         let item = items.first().ok_or_else(|| "This entry no longer exists".to_string())?;
-        if item.is_sensitive {
-            return Err("Unmask this item before editing".to_string());
+        let secure = self.in_secure_group(id).map_err(|e| e.to_string())?;
+        let (content_type, stored) = self.get_item_payload(id).map_err(|e| e.to_string())?;
+        let text = content_type == "text";
+        if !item.is_sensitive && !(secure && text) {
+            self.update_item(id, content, description).map_err(|e| e.to_string())?;
+            return self.seal_secure_groups(key);
         }
-        let update = || self.update_item(id, content, description).map_err(|e| e.to_string());
-        if self.in_secure_group(id).map_err(|e| e.to_string())? {
-            let key = key()?;
-            update()?;
-            self.seal_secure_items(&key).map_err(|e| e.to_string())
-        } else {
-            update()?;
-            self.seal_secure_groups(key)
+        let key = key()?;
+        let raw = if text { crate::crypto::encrypt(&key, &content)? } else { stored };
+        let kept_secret = (secure && text).then(|| content.trim());
+        self.update_sealed(id, raw, description, kept_secret).map_err(|e| e.to_string())?;
+        self.seal_secure_groups(|| Ok(key))
+    }
+
+    /// Writes an entry that stays sensitive. `secret` is its clear text when it
+    /// belongs to a secure group: loose copies of it go, as when it is sealed.
+    fn update_sealed(
+        &self,
+        id: i64,
+        raw: String,
+        description: Option<String>,
+        secret: Option<&str>,
+    ) -> Result<()> {
+        let mut conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
+        let tx = conn.transaction()?;
+        tx.execute(
+            "UPDATE history SET raw_content = ?1, description = ?2, is_sensitive = 1 WHERE id = ?3",
+            params![raw, description, id],
+        )?;
+        if let Some(secret) = secret {
+            Self::forget_loose_copies(&tx, &std::collections::HashSet::from([secret]))?;
         }
+        tx.commit()?;
+        let _ = conn.execute("INSERT INTO history_fts(history_fts) VALUES('optimize')", []);
+        Self::empty_write_ahead_log(&conn);
+        Ok(())
+    }
+
+    /// Deletes the unpinned text entries outside every user group whose text,
+    /// trimmed, is one of `secrets`.
+    fn forget_loose_copies(
+        conn: &Connection,
+        secrets: &std::collections::HashSet<&str>,
+    ) -> Result<()> {
+        let loose: Vec<(i64, String)> = {
+            let mut stmt = conn.prepare(
+                "SELECT id, raw_content FROM history
+                 WHERE content_type = 'text' AND is_permanent = 0
+                   AND NOT EXISTS (
+                       SELECT 1 FROM item_groups ig
+                       JOIN groups g ON g.id = ig.group_id
+                       WHERE ig.item_id = history.id AND g.is_system = 0
+                   )",
+            )?;
+            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            rows.collect::<Result<_>>()?
+        };
+        for (id, text) in &loose {
+            if secrets.contains(text.trim()) {
+                conn.execute("DELETE FROM history WHERE id = ?1", params![id])?;
+            }
+        }
+        Ok(())
     }
 
     /// Fetches items by id (for the paste stack), masking sensitive content and
@@ -1684,24 +1736,7 @@ impl ClipboardDB {
         // Compared here because SQL TRIM only strips spaces.
         let secrets: std::collections::HashSet<&str> =
             clear.iter().map(|(_, text)| text.trim()).collect();
-        let loose: Vec<(i64, String)> = {
-            let mut stmt = tx.prepare(
-                "SELECT id, raw_content FROM history
-                 WHERE content_type = 'text' AND is_permanent = 0
-                   AND NOT EXISTS (
-                       SELECT 1 FROM item_groups ig
-                       JOIN groups g ON g.id = ig.group_id
-                       WHERE ig.item_id = history.id AND g.is_system = 0
-                   )",
-            )?;
-            let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
-            rows.collect::<Result<_>>()?
-        };
-        for (id, text) in &loose {
-            if secrets.contains(text.trim()) {
-                tx.execute("DELETE FROM history WHERE id = ?1", params![id])?;
-            }
-        }
+        Self::forget_loose_copies(&tx, &secrets)?;
         tx.commit()?;
         // Rewrite the search index and empty the write-ahead log, which would
         // otherwise still hold the clear text.
@@ -2339,17 +2374,55 @@ mod tests {
     }
 
     #[test]
-    fn a_sensitive_or_missing_entry_is_not_edited() {
+    fn a_masked_entry_is_edited_and_stays_sealed() {
         let db = memory_db();
         let id = db.insert_item("secret".into(), None).unwrap();
         let key = || Ok([7; 32]);
         db.set_item_sensitive(id, true, key).unwrap();
         let sealed = db.get_item_payload(id).unwrap().1;
-        assert_eq!(db.edit_item(id, "clear".into(), None, key), Err("Unmask this item before editing".to_string()));
+        let no_key = || Err("no key".to_string());
+        assert_eq!(db.edit_item(id, "new".into(), None, no_key), Err("no key".to_string()));
         assert_eq!(db.get_item_payload(id).unwrap().1, sealed);
-        assert_eq!(db.reveal_item(id, key), Ok("secret".to_string()));
         assert_eq!(db.edit_item(id, "  ".into(), None, key), Err("Content cannot be empty".to_string()));
         assert!(db.edit_item(id + 1, "x".into(), None, key).is_err());
+
+        db.edit_item(id, "rotated".into(), Some("Bank".into()), key).unwrap();
+
+        assert!(crate::crypto::is_encrypted(&db.get_item_payload(id).unwrap().1));
+        assert_eq!(db.reveal_item(id, key), Ok("rotated".to_string()));
+        let item = &db.get_items_by_ids(&[id]).unwrap()[0];
+        assert!(item.is_sensitive);
+        assert_eq!(item.description.as_deref(), Some("Bank"));
+    }
+
+    #[test]
+    fn a_secured_entry_is_edited_and_its_loose_copy_is_forgotten() {
+        let db = memory_db();
+        let id = secured(&db, "hunter2-password", "deploy server");
+        // The new password, copied before it is written into the entry.
+        let loose = add_text(&db, "rotated-password");
+        let other = add_text(&db, "note");
+
+        db.edit_item(id, "rotated-password".into(), Some("deploy server".into()), || Ok(KEY)).unwrap();
+
+        assert_eq!(crate::crypto::decrypt(&KEY, &stored(&db, id)), Ok("rotated-password".to_string()));
+        assert!(db.get_items_by_ids(&[loose]).unwrap().is_empty());
+        assert_eq!(listed(&db, None), [other]);
+        assert_eq!(listed(&db, Some("category:Safe")), [id]);
+    }
+
+    #[test]
+    fn a_masked_set_of_files_only_changes_its_label() {
+        let db = memory_db();
+        let id = db.insert_auto_grouped_content("files", r#"["/a"]"#.into(), vec![], false).unwrap();
+        let key = || Ok([7; 32]);
+        db.set_item_sensitive(id, true, key).unwrap();
+        let sealed = stored(&db, id);
+
+        db.edit_item(id, sealed.clone(), Some("Docs".into()), key).unwrap();
+
+        assert_eq!(stored(&db, id), sealed);
+        assert_eq!(db.get_items_by_ids(&[id]).unwrap()[0].description.as_deref(), Some("Docs"));
     }
 
     #[test]
