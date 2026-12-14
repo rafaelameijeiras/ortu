@@ -941,9 +941,11 @@ impl Edits for Main {
         let label = Some(editor.label.text.trim().to_owned()).filter(|l| !l.is_empty());
         let content = match &editor.of {
             Some(of) if !editor.text => of.raw.clone(),
+            // A secret keeps its spaces and final newline, which may be part of it.
+            Some(of) if crypto::is_encrypted(&of.raw) => editor.content.text.clone(),
             _ => editor.content.text.trim().to_owned(),
         };
-        if content.is_empty() {
+        if content.trim().is_empty() {
             return;
         }
         let dir = &self.data_dir;
@@ -3253,6 +3255,33 @@ mod tests {
         w.click(&format!("dots-{alpha}"));
         w.click("menu-edit");
         assert!(w.main.state.editor.is_some() && w.main.state.entry_menu.is_none());
+        w.close();
+    }
+
+    #[test]
+    fn the_entry_menu_edits_a_masked_entry() {
+        let (mut w, id) = masked("menu-edit-masked");
+        w.click(&format!("dots-{id}"));
+        w.click("menu-edit");
+        assert_eq!(w.main.state.editor.as_ref().unwrap().content.text, "hunter2");
+        w.close();
+    }
+
+    #[test]
+    fn changing_the_label_of_a_masked_entry_keeps_its_secret_byte_for_byte() {
+        let mut w = Windows::open("label-masked", |db| {
+            db.insert_item(" key\n".into(), None).unwrap();
+        });
+        let id = w.db.get_history(None).unwrap()[0].id;
+        let dir = w.dir.clone();
+        let key = || ortu_core::crypto::get_or_create_key(&dir);
+        w.db.set_item_sensitive(id, true, key).unwrap();
+        w.main.state.edit_entry(id);
+        w.main.frame(0.0);
+        w.click("editor-label");
+        w.typed("Key");
+        w.plain(Key::Enter);
+        assert_eq!(w.db.reveal_item(id, key), Ok(" key\n".to_string()));
         w.close();
     }
 

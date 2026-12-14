@@ -64,7 +64,8 @@ pub trait Menus: 'static {
     fn run(&mut self, pick: Pick, id: i64, tx: &mut Tx);
 }
 
-/// The rows for an entry. A masked one offers nothing that would read its content.
+/// The rows for an entry. A masked one offers nothing that would read its content
+/// without being asked to; editing it is asking.
 fn rows(entry: &Entry, pastes: bool, copy_as: bool) -> Vec<(Pick, &'static str)> {
     if copy_as {
         let mut rows = vec![(Pick::Back, "\u{2039} Back")];
@@ -81,9 +82,7 @@ fn rows(entry: &Entry, pastes: bool, copy_as: bool) -> Vec<(Pick, &'static str)>
         rows.push((Pick::CopyAs, "Copy as\u{2026} \u{203a}"));
     }
     rows.push((Pick::Preview, "Preview"));
-    if !sealed {
-        rows.push((Pick::Edit, "Edit"));
-    }
+    rows.push((Pick::Edit, "Edit"));
     rows.push((Pick::Pin, if entry.pinned { "Unpin" } else { "Pin" }));
     rows.push((Pick::Stack, "Add to paste stack"));
     rows.push((Pick::File, "Add to group"));
