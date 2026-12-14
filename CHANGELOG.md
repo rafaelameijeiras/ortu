@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-15
+
+### Added
+- Native app: masked entries and entries of a secure group can be edited, from the entry menu
+  or the card. The text is shown in clear in the editor and encrypted before it is saved.
+
+### Fixed
+- Native app: `--main`, `--settings` and `--show` start Ortu when it is not running, so the
+  menu entry that `install.sh` creates opens the main window.
+
 ## [2.5.0] - 2026-12-13
 
 ### Added
