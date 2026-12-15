@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1-rc.2] - 2026-12-15
+
+### Added
+- Check the version in the fixed footer of Settings and Help or run `ortu --version` (`-V`).
+
 ## [2.6.1-rc.1] - 2026-12-15
 
 ### Fixed
