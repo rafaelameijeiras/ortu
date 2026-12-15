@@ -10,8 +10,7 @@ cargo build --release
 The binary is `target/release/ortu` (`ortu.exe` on Windows). It is self-contained: no
 installer, no runtime to install. Each platform is built on its own OS, locally or in CI.
 
-The release profile is tuned for a small, fast binary (`lto`, one codegen unit,
-`panic = "abort"`, `strip`).
+The release profile is tuned for a small, fast binary (`lto`, one codegen unit, `strip`).
 
 ## CI
 

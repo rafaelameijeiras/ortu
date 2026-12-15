@@ -53,9 +53,10 @@ The core knows nothing about the interface. It reaches the application through t
 
 Only one Ortu runs. A second launch connects to the first over a local socket and sends
 one of `show`, `main`, `settings`, `paste-next` or `copy-stack`, which is what the command
-line flags and the compositor keybindings do. With nothing listening, `--main`,
-`--settings` and `--show` start Ortu and then ask it; `--paste-next` and `--copy-stack` do
-not, because a new instance has an empty stack.
+line flags and the compositor keybindings do. With nothing listening, `--show`
+(or `--popup`) just starts Ortu with the popup open; `--main` and `--settings` start it
+and then ask it for that window; `--paste-next` and `--copy-stack` do not start anything,
+because a new instance has an empty stack.
 
 The popup, the main window and the settings are separate windows of that one process.
 
