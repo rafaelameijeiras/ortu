@@ -1,10 +1,10 @@
 #!/bin/sh
 # Installs or updates the native Ortu on Linux (x86_64) and macOS (Apple silicon) into ~/.local.
-#   curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | sh
 # Run it again to update. The binary comes from the rolling "native" release.
 set -eu
 
-REPO="rafaelameijeiras/ortu"
+REPO="rafaelameijeiras/ortu-rune"
 BIN_DIR="${ORTU_BIN_DIR:-$HOME/.local/bin}"
 BASE_URL="${ORTU_BASE_URL:-https://github.com/$REPO/releases/download/native}"
 

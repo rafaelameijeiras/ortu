@@ -50,7 +50,7 @@ an individual is officially representing the community in public spaces.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project maintainer through a
-[private security advisory](https://github.com/rafaelameijeiras/ortu/security/advisories/new)
+[private security advisory](https://github.com/rafaelameijeiras/ortu-rune/security/advisories/new)
 or by contacting them on GitHub. All complaints will be reviewed and
 investigated promptly and fairly.
 

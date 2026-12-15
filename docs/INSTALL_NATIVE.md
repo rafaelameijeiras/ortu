@@ -9,7 +9,7 @@ replacing anything; do not touch other machines.
 ## Quick install (Linux x86_64, macOS Apple silicon)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | sh
 ```
 
 It downloads the binary from the rolling `native` release into `~/.local/bin/ortu`
@@ -21,7 +21,7 @@ skip to step 3.
 ### Windows 10/11 (64-bit)
 
 ```powershell
-irm https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
 ```
 
 Installs `%LOCALAPPDATA%\Programs\Ortu\ortu.exe`, a Start menu entry (opens the
@@ -35,8 +35,8 @@ signed.
 
 
 ```sh
-git clone https://github.com/rafaelameijeiras/ortu.git
-cd ortu/experiments/rune-popup
+git clone https://github.com/rafaelameijeiras/ortu-rune.git
+cd ortu-rune/experiments/rune-popup
 cargo build --release        # about 4 minutes; produces target/release/ortu
 ```
 

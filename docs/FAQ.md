@@ -73,5 +73,5 @@ does not check for new versions or replace itself.
 
 ## Still stuck?
 
-Search [existing issues](https://github.com/rafaelameijeiras/ortu/issues) or
+Search [existing issues](https://github.com/rafaelameijeiras/ortu-rune/issues) or
 open a new one with your OS, app version, and steps to reproduce.

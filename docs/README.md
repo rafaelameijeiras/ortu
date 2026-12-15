@@ -21,8 +21,8 @@ manager, a native app written in Rust.
 
 ## Project links
 
-- Source: <https://github.com/rafaelameijeiras/ortu>
-- Issues: <https://github.com/rafaelameijeiras/ortu/issues>
-- Releases: <https://github.com/rafaelameijeiras/ortu/releases>
+- Source: <https://github.com/rafaelameijeiras/ortu-rune>
+- Issues: <https://github.com/rafaelameijeiras/ortu-rune/issues>
+- Releases: <https://github.com/rafaelameijeiras/ortu-rune/releases>
 - Changelog: [../CHANGELOG.md](../CHANGELOG.md)
 - Contributing: [../CONTRIBUTING.md](../CONTRIBUTING.md)

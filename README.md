@@ -16,7 +16,7 @@ Native Rust UI ([Rune](https://github.com/anomalyco/rune)) on a shared core crat
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue.svg)](#supported-platforms)
-[![Release](https://img.shields.io/github/v/release/rafaelameijeiras/ortu?sort=semver)](https://github.com/rafaelameijeiras/ortu/releases)
+[![Release](https://img.shields.io/github/v/release/rafaelameijeiras/ortu-rune?sort=semver)](https://github.com/rafaelameijeiras/ortu-rune/releases)
 
 [Features](#features) · [Install](#install) · [Build from source](#build-from-source) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
@@ -37,7 +37,7 @@ It captures **text, images, and files**, auto-organizes clips into groups, masks
 The original app is a Tauri shell around a SvelteKit web UI. Here the front end is a
 **native [Rune](https://github.com/anomalyco/rune) UI** written in Rust, in the same repository.
 Once it covered everything, the Tauri build was removed; the last one is
-[v2.2.4](https://github.com/rafaelameijeiras/ortu/releases/tag/v2.2.4), kept in the tags.
+[v2.2.4](https://github.com/rafaelameijeiras/ortu-rune/releases/tag/v2.2.4), kept in the tags.
 
 The Tauri build was a 15 MB binary plus a full browser engine: on Linux it loaded
 WebKitGTK, JavaScriptCore and GTK (143 shared libraries, about 280 MB of
@@ -188,13 +188,13 @@ See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
 Linux x86_64 and macOS Apple silicon; run it again to update:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | sh
 ```
 
 Windows 10/11 (64-bit), in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
 ```
 
 On Linux it installs `~/.local/bin/ortu` and lists any missing dependency. Details, backup and a build-from-source path are in **[docs/INSTALL_NATIVE.md](docs/INSTALL_NATIVE.md)**, written so you can hand it to a coding agent.
@@ -258,8 +258,8 @@ Pressing the popup's shortcut again while it is open closes it.
 You need a stable [Rust toolchain](https://www.rust-lang.org/tools/install) and nothing else to build:
 
 ```sh
-git clone https://github.com/rafaelameijeiras/ortu.git
-cd ortu/experiments/rune-popup
+git clone https://github.com/rafaelameijeiras/ortu-rune.git
+cd ortu-rune/experiments/rune-popup
 cargo build --release   # produces target/release/ortu
 cargo test
 ```
@@ -298,8 +298,8 @@ Contributions are welcome! Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** an
 
 ## Links
 
-- 📦 Releases: <https://github.com/rafaelameijeiras/ortu/releases>
-- 🐙 Source: <https://github.com/rafaelameijeiras/ortu>
+- 📦 Releases: <https://github.com/rafaelameijeiras/ortu-rune/releases>
+- 🐙 Source: <https://github.com/rafaelameijeiras/ortu-rune>
 
 ## License
 

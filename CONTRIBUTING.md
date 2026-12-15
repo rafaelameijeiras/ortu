@@ -22,8 +22,8 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for prerequisites and the full
 project layout. The short version:
 
 ```bash
-git clone https://github.com/rafaelameijeiras/ortu.git
-cd ortu/experiments/rune-popup
+git clone https://github.com/rafaelameijeiras/ortu-rune.git
+cd ortu-rune/experiments/rune-popup
 cargo run
 ```
 

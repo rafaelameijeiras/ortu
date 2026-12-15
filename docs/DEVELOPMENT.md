@@ -10,8 +10,8 @@ How to build Ortu and work on it.
 ## Get the code and build
 
 ```bash
-git clone https://github.com/rafaelameijeiras/ortu.git
-cd ortu/experiments/rune-popup
+git clone https://github.com/rafaelameijeiras/ortu-rune.git
+cd ortu-rune/experiments/rune-popup
 cargo build --release     # target/release/ortu
 ```
 

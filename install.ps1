@@ -1,11 +1,11 @@
 # Installs or updates the native Ortu on Windows (x86_64) for the current user.
-#   irm https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
 # Run it again to update. The binary comes from the rolling "native" release.
 $ErrorActionPreference = 'Stop'
 # The progress bar makes Invoke-WebRequest many times slower.
 $ProgressPreference = 'SilentlyContinue'
 
-$repo = 'rafaelameijeiras/ortu'
+$repo = 'rafaelameijeiras/ortu-rune'
 $asset = 'ortu-native-windows-x86_64.exe'
 $url = if ($env:ORTU_URL) { $env:ORTU_URL } else { "https://github.com/$repo/releases/download/native/$asset" }
 $dir = if ($env:ORTU_INSTALL_DIR) { $env:ORTU_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\Ortu' }

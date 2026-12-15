@@ -1,7 +1,7 @@
 # Roadmap
 
 A living, non-binding list of where Ortu is headed. Have an idea? Open a
-[discussion or issue](https://github.com/rafaelameijeiras/ortu/issues).
+[discussion or issue](https://github.com/rafaelameijeiras/ortu-rune/issues).
 
 ## Shipped (v2.0)
 

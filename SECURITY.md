@@ -16,7 +16,7 @@ Ortu is actively developed; security fixes target the **latest release** and the
 
 Instead, report privately via one of:
 
-- GitHub's [private vulnerability reporting](https://github.com/rafaelameijeiras/ortu/security/advisories/new)
+- GitHub's [private vulnerability reporting](https://github.com/rafaelameijeiras/ortu-rune/security/advisories/new)
   (Security → Report a vulnerability).
 
 Please include:
