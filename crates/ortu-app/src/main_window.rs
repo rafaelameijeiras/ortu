@@ -2119,7 +2119,6 @@ mod tests {
     use chrono::Utc;
     use rune::{Env, Mods, Runtime};
 
-    use super::*;
     use crate::popup_app;
 
     /// A popup and its main window over a database of their own, linked as when running.
@@ -2131,11 +2130,21 @@ mod tests {
         main: Runtime<Main>,
         copied: Rc<RefCell<Vec<i64>>>,
         written: Rc<RefCell<Vec<(String, bool)>>>,
+        // Drop the database and runtimes before removing their files, even on panic.
+        temp: tempfile::TempDir,
     }
 
     impl Windows {
         fn open(name: &str, fill: impl FnOnce(&ClipboardDB)) -> Windows {
-            let dir = std::env::temp_dir().join(format!("ortu-rune-main-{name}-{}", std::process::id()));
+            // macOS puts TMPDIR under /var, which the real file picker path validation rejects.
+            let mut builder = tempfile::Builder::new();
+            builder.prefix(name);
+            let temp = if cfg!(target_os = "macos") {
+                builder.tempdir_in("/tmp")
+            } else {
+                builder.tempdir()
+            }.unwrap();
+            let dir = temp.path().to_owned();
             let db = Arc::new(ClipboardDB::open(Some(&dir)).unwrap());
             fill(&db);
             let build = popup_app(dir.clone(), db.clone(), None);
@@ -2159,7 +2168,7 @@ mod tests {
                 Ok(())
             });
             main.frame(0.0);
-            Windows { dir, db, popup, main, copied, written }
+            Windows { dir, db, popup, main, copied, written, temp }
         }
 
         /// Lets both windows take what the other sent.
@@ -2217,7 +2226,7 @@ mod tests {
 
         fn close(self) {
             drop((self.popup, self.main, self.db));
-            std::fs::remove_dir_all(self.dir).unwrap();
+            self.temp.close().unwrap();
         }
     }
 

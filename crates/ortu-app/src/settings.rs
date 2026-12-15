@@ -619,7 +619,7 @@ mod tests {
             return;
         }
         let mut w = Windows::open("shortcuts", |_| {});
-        let held = Mods { cmd: true, ctrl: true, alt: true, ..Mods::default() };
+        let held = Mods { alt: true, ..crate::keymap::primary() };
         w.click("shortcut_open_popup");
         press(&mut w.settings, Key::Command('k'), held);
         w.popup.frame(1.0 / 60.0);
