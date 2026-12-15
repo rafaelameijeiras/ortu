@@ -46,7 +46,7 @@ main() {
 install_linux_entry() {
     apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
     icon="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/128x128/apps/ortu.png"
-    icon_url="${ORTU_ICON_URL:-https://raw.githubusercontent.com/$REPO/main/src-tauri/icons/128x128.png}"
+    icon_url="${ORTU_ICON_URL:-https://raw.githubusercontent.com/$REPO/main/assets/icon-128.png}"
     mkdir -p "$apps" "$(dirname "$icon")"
     curl -fsSL -o "$icon" "$icon_url" || echo "Ortu: could not download the icon." >&2
     cat >"$apps/ortu.desktop" <<EOF

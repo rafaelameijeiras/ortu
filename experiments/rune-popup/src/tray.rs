@@ -16,7 +16,7 @@ fn menu(paused: bool) -> Vec<TrayItem> {
 }
 
 fn icon() -> Result<TrayIcon, image::ImageError> {
-    let png = include_bytes!("../../../src-tauri/icons/64x64.png");
+    let png = include_bytes!("../../../assets/icon-64.png");
     let rgba = image::load_from_memory(png)?.into_rgba8();
     let (width, height) = rgba.dimensions();
     // 18 points, as the app's icon: left alone it fills the height of the macOS menu bar.
