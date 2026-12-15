@@ -13,10 +13,9 @@ curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/ins
 ```
 
 It downloads the binary from the rolling `native` release into `~/.local/bin/ortu`
-and, on Linux, adds a menu entry. Run it again to update, then restart Ortu.
-The release is filled by the `native build` workflow. The macOS binary is not
-published yet. Back up first (step 2 below), then
-skip to step 3.
+and adds a launcher to the Linux applications menu or `~/Applications/Ortu.app`
+on macOS. Both open the main window. Run the installer again to update, then
+restart Ortu. Back up first (step 2 below), then skip to step 3.
 
 ### Windows 10/11 (64-bit)
 

@@ -200,6 +200,8 @@ Windows 10/11 (64-bit), in PowerShell:
 irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
 ```
 
+On macOS, open **Ortu** from `~/Applications/Ortu.app`. The executable stays in `~/.local/bin/ortu`.
+
 On Linux it installs `~/.local/bin/ortu` and lists any missing dependency. Details, backup and a build-from-source path are in **[docs/INSTALL_NATIVE.md](docs/INSTALL_NATIVE.md)**, written so you can hand it to a coding agent.
 
 Coming from CopyQ? See **[Migrating from CopyQ](docs/MIGRATING_FROM_COPYQ.md)**.

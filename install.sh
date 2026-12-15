@@ -32,6 +32,8 @@ main() {
 
     if [ "$(uname -s)" = "Linux" ]; then
         install_linux_entry
+    else
+        install_macos_entry
     fi
 
     echo "Installed $BIN_DIR/ortu"
@@ -41,6 +43,40 @@ main() {
         *) echo "Add $BIN_DIR to your PATH to run it as: ortu" ;;
     esac
     check_dependencies
+}
+
+install_macos_entry() {
+    app="$HOME/Applications/Ortu.app"
+    contents="$app/Contents"
+    resources="$contents/Resources"
+    mkdir -p "$contents/MacOS" "$resources"
+    ln -sfn "$(cd "$BIN_DIR" && pwd)/ortu" "$resources/ortu"
+    # Exit after dispatch so Launch Services runs --main again on every click.
+    cat >"$contents/MacOS/Ortu" <<'EOF'
+#!/bin/sh
+nohup "$(dirname "$0")/../Resources/ortu" --main </dev/null >/dev/null 2>&1 &
+EOF
+    chmod 755 "$contents/MacOS/Ortu"
+    cat >"$contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Ortu</string>
+    <key>CFBundleIdentifier</key><string>com.ortu.clipboard.launcher</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleExecutable</key><string>Ortu</string>
+    <key>CFBundleIconFile</key><string>Ortu.icns</string>
+    <key>LSUIElement</key><true/>
+</dict>
+</plist>
+EOF
+    icon_url="${ORTU_ICON_URL:-https://raw.githubusercontent.com/$REPO/main/assets/logo.png}"
+    tmp=$(mktemp "$BIN_DIR/.ortu-icon.XXXXXX")
+    if ! curl -fsSL -o "$tmp" "$icon_url" || ! sips -s format icns "$tmp" --out "$resources/Ortu.icns" >/dev/null; then
+        echo "Ortu: could not install the app icon." >&2
+    fi
+    touch "$app"
+    echo "Open Ortu from $app"
 }
 
 install_linux_entry() {
