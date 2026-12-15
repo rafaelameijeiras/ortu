@@ -19,28 +19,57 @@ The release profile is tuned for a small, fast binary (`lto`, one codegen unit, 
 | `CI` | pushes and pull requests to `main` | Tests the core and the app on Linux |
 | `native build` | pushes to `main` that touch the app or the core, or by hand | Tests and builds Linux, Windows and macOS, and attaches the binaries to a release |
 
-On a push, `native build` replaces the files of the rolling **`native`** release, which is
-where `install.sh` and `install.ps1` download from. By hand, give it a `release_tag` to
-attach the files to that tag instead (it is created if missing), or clear it to keep them
-only as workflow artifacts.
+Changes to [native.yml](../.github/workflows/native.yml) on `main` also trigger a build.
+Pushes update only the rolling `native` release. Pushing a tag does **not** start a build.
 
 GitHub often has no free arm64 macOS runner and cancels that one job from the queue. The
-other platforms still publish. Retry only that job with `gh run rerun <run-id> --failed`.
+other platforms can still publish to `native` and prereleases. A new stable release
+requires all three binaries. If a build is missing, rerun the workflow for the same
+commit and verify the assets before announcing the release.
 
 ## Publishing a version
 
-1. Bump `version` in `experiments/rune-popup/Cargo.toml` (and the matching entry in
-   `Cargo.lock`).
-2. In [../CHANGELOG.md](../CHANGELOG.md), turn `Unreleased` into the new version with its
-   date.
-3. Commit as `chore: release native vX.Y.Z` and push to `main`. That updates the `native`
-   release.
-4. Run the `native build` workflow by hand with `release_tag` set to `vX.Y.Z`.
+The workflow sets GitHub's prerelease flag **when creating a release**. GitHub does
+not infer it from the tag. Choose `release_tag` before running the workflow:
 
-Releases are marked pre-release. Ortu follows [Semantic Versioning](https://semver.org).
+| `release_tag` | Result |
+| --- | --- |
+| `v2.7.0` | Stable. Use `vMAJOR.MINOR.PATCH` with no leading zeros. Optional `+build.1` metadata is still stable. |
+| `v2.7.0-alpha.1`, `v2.7.0-beta.1`, `v2.7.0-rc.1` | Versioned prerelease. Other nonstandard tags also default to prerelease. |
+| `native` (default) | Rolling prerelease, excluded from `ORTU_VERSION=prerelease`. |
+| Empty | Workflow artifacts only. No release. |
+
+### Release checklist for maintainers and agents
+
+1. Confirm the requested version and channel. For a new release, check that the tag
+   and release are unused. **Do not pre-create the release.** Rerunning against an
+   existing release replaces matching binaries but preserves its classification.
+2. Set `version` in `experiments/rune-popup/Cargo.toml` and the matching `Cargo.lock`
+   entry **without** the `v` prefix. Date the new section in [CHANGELOG.md](../CHANGELOG.md).
+3. Test, commit as `chore: release native vX.Y.Z` (include any prerelease suffix),
+   and push to `main` with approval. Verify the intended commit is on `main`.
+4. With publication approval, use **Actions → native build → Run workflow** on `main`
+   or run the following from the repository root. Replace the example tag first:
+
+   ```sh
+   tag=v2.7.0-rc.1
+   gh workflow run native.yml --ref main -f release_tag="$tag"
+   gh run list --workflow native.yml --event workflow_dispatch --limit 5
+   ```
+
+5. Match the run to the commit, then substitute its ID for `RUN_ID`:
+
+   ```sh
+   gh run watch RUN_ID --exit-status
+   gh release view "$tag" --json tagName,isPrerelease,assets,url
+   ```
+
+   Verify the flag against the table and check all three binaries (Linux x86_64,
+   macOS arm64, Windows x86_64). Report missing assets even if the run succeeded.
+   For a new latest stable release, also check `gh release view --json tagName`.
 
 ## Install scripts
 
 `install.sh` (Linux x86_64, macOS Apple silicon) and `install.ps1` (Windows) download the
-binary from the `native` release. On Linux, `install.sh` also writes the menu entry
-(`ortu --main`) and downloads the icon from `assets/`.
+latest stable binary by default. See [Choose a version](INSTALL_NATIVE.md#choose-a-version)
+for `ORTU_VERSION` overrides.
