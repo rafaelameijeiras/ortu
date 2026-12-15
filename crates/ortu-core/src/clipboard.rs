@@ -99,7 +99,7 @@ fn is_secured(host: &impl CaptureHost, text: &str) -> bool {
 }
 
 /// SHA-256 of bytes as lowercase hex; used to content-address images.
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     hasher.finalize().iter().map(|b| format!("{:02x}", b)).collect()

@@ -1,7 +1,11 @@
 use regex::{Regex, RegexBuilder};
-use rusqlite::{params, Connection, Result};
+use rusqlite::{params, Connection, OptionalExtension, Result};
 use std::collections::HashMap;
 use std::sync::Mutex;
+
+mod backup;
+#[cfg(test)]
+mod backup_tests;
 
 pub struct ClipboardDB {
     conn: Mutex<Connection>,
@@ -47,6 +51,12 @@ pub struct SidebarCounts {
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct BackupData {
+    #[serde(default = "backup::legacy_version")]
+    version: u32,
+    #[serde(default)]
+    images: std::collections::BTreeMap<String, backup::Image>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    snippets: Option<Vec<Snippet>>,
     pub history: Vec<ClipboardItem>,
     pub groups: Vec<Group>,
     pub exported_at: String,
@@ -1709,6 +1719,15 @@ impl ClipboardDB {
     pub fn seal_secure_items(&self, key: &[u8; 32]) -> Result<()> {
         let mut conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
         let tx = conn.transaction()?;
+        let changed = Self::seal_in_transaction(&tx, key)?;
+        tx.commit()?;
+        if changed {
+            Self::scrub_after_sealing(&conn);
+        }
+        Ok(())
+    }
+
+    fn seal_in_transaction(tx: &Connection, key: &[u8; 32]) -> Result<bool> {
         let clear: Vec<(i64, String)> = {
             let mut stmt = tx.prepare(
                 "SELECT h.id, h.raw_content FROM history h
@@ -1723,7 +1742,7 @@ impl ClipboardDB {
             rows.collect::<Result<_>>()?
         };
         if clear.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         for (id, text) in &clear {
             let sealed = crate::crypto::encrypt(key, text)
@@ -1736,13 +1755,15 @@ impl ClipboardDB {
         // Compared here because SQL TRIM only strips spaces.
         let secrets: std::collections::HashSet<&str> =
             clear.iter().map(|(_, text)| text.trim()).collect();
-        Self::forget_loose_copies(&tx, &secrets)?;
-        tx.commit()?;
+        Self::forget_loose_copies(tx, &secrets)?;
+        Ok(true)
+    }
+
+    fn scrub_after_sealing(conn: &Connection) {
         // Rewrite the search index and empty the write-ahead log, which would
         // otherwise still hold the clear text.
         let _ = conn.execute("INSERT INTO history_fts(history_fts) VALUES('optimize')", []);
-        Self::empty_write_ahead_log(&conn);
-        Ok(())
+        Self::empty_write_ahead_log(conn);
     }
 
     /// Whether `text` is already kept in a secure group.
@@ -1830,6 +1851,10 @@ impl ClipboardDB {
 
     pub fn list_snippets(&self) -> Result<Vec<Snippet>> {
         let conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
+        Self::read_snippets(&conn)
+    }
+
+    fn read_snippets(conn: &Connection) -> Result<Vec<Snippet>> {
         let mut stmt = conn.prepare(
             "SELECT id, name, body, created_at, updated_at
              FROM snippets
@@ -1875,6 +1900,11 @@ impl ClipboardDB {
     /// The backup's JSON of the entries in `selected_groups`, plus those in no group when
     /// `ungrouped` is set. No group and no `ungrouped` means everything.
     pub fn get_data_json(&self, selected_groups: Option<Vec<String>>, ungrouped: bool) -> Result<String> {
+        serde_json::to_string_pretty(&self.backup_data(selected_groups, ungrouped)?)
+            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))
+    }
+
+    fn backup_data(&self, selected_groups: Option<Vec<String>>, ungrouped: bool) -> Result<BackupData> {
         let conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
 
         let names = selected_groups.unwrap_or_default();
@@ -1948,8 +1978,12 @@ impl ClipboardDB {
             }
 
             for item in &mut history {
-                if let Some(gs) = groups_map.get(&item.id) {
-                    item.groups = gs.clone();
+                item.groups = groups_map.remove(&item.id).unwrap_or_default();
+                if !everything {
+                    item.groups.retain(|g| names.contains(g));
+                    if item.category.as_ref().is_some_and(|c| !names.contains(c)) {
+                        item.category = item.groups.first().cloned();
+                    }
                 }
             }
         }
@@ -1979,22 +2013,30 @@ impl ClipboardDB {
         })?;
         let groups: Vec<Group> = groups_iter.collect::<Result<_, _>>()?;
 
-        let backup = BackupData {
+        Ok(BackupData {
+            version: backup::VERSION,
+            images: backup::images(&conn, &history)?,
+            snippets: everything.then(|| Self::read_snippets(&conn)).transpose()?,
             history,
             groups,
             exported_at: chrono::Local::now().to_rfc3339(),
-        };
-
-        serde_json::to_string_pretty(&backup)
-            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))
+        })
     }
 
     pub fn restore_from_json(&self, json_content: &str, mode: &str) -> Result<()> {
         let backup: BackupData = serde_json::from_str(json_content)
             .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
 
+        self.restore_backup(backup, mode, None)
+    }
+
+    fn restore_backup(&self, mut backup: BackupData, mode: &str, key: Option<&[u8; 32]>) -> Result<()> {
+        if !matches!(mode, "replace" | "merge") {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
         let mut conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
         let tx = conn.transaction()?;
+        backup.restore_payloads(&tx, mode == "replace")?;
 
         if mode == "replace" {
             // Clear existing data
@@ -2030,7 +2072,7 @@ impl ClipboardDB {
             // share a password); an unlabelled copy takes the incoming label.
             let mut check_stmt = tx.prepare(
                 "SELECT id FROM history
-                 WHERE raw_content = ?1 AND (?2 = '' OR IFNULL(description, '') IN (?2, ''))
+                 WHERE raw_content = ?1 AND content_type = ?3 AND (?2 = '' OR IFNULL(description, '') IN (?2, ''))
                  ORDER BY IFNULL(description, '') = ?2 DESC
                  LIMIT 1",
             )?;
@@ -2050,9 +2092,10 @@ impl ClipboardDB {
                 if mode == "merge" {
                     // Check if exists
                     let label = item.description.as_deref().unwrap_or("");
-                    let exists: Result<i64> = check_stmt
-                        .query_row(params![item.raw_content, label], |row| row.get(0));
-                    if let Ok(existing_id) = exists {
+                    let existing = check_stmt
+                        .query_row(params![item.raw_content, label, item.content_type], |row| row.get(0))
+                        .optional()?;
+                    if let Some(existing_id) = existing {
                         item_id = existing_id;
                         label_stmt.execute(params![existing_id, label])?;
                     }
@@ -2079,8 +2122,14 @@ impl ClipboardDB {
             }
         }
 
-        tx.commit()?;
         if mode == "replace" {
+            Self::prune_orphan_blobs(&tx)?;
+        }
+        let sealed = key.map(|k| Self::seal_in_transaction(&tx, k)).transpose()?.unwrap_or(false);
+        tx.commit()?;
+        if sealed {
+            Self::scrub_after_sealing(&conn);
+        } else if mode == "replace" {
             Self::empty_write_ahead_log(&conn);
         }
         Ok(())
@@ -2118,26 +2167,25 @@ impl ClipboardDB {
         password: Option<&str>,
         key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
     ) -> std::result::Result<(), String> {
-        let json = self.get_data_json(groups, ungrouped).map_err(|e| e.to_string())?;
+        let data = self.backup_data(groups, ungrouped).map_err(|e| e.to_string())?;
         let file = match password {
             Some(password) => {
                 // The password is checked first, so an empty one fails before any secret is opened.
                 if password.is_empty() {
                     return Err("the password is empty".to_string());
                 }
-                crate::crypto::seal_backup(password, &Self::unsealed(&json, key)?)?
+                crate::crypto::seal_backup(password, &Self::unsealed(data, key)?)?
             }
-            None => json,
+            None => serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?,
         };
-        std::fs::write(path, file).map_err(|e| e.to_string())
+        backup::write_atomic(path, |out| out.write_all(file.as_bytes())).map_err(|e| e.to_string())
     }
 
     /// The backup's JSON with every sealed entry opened, for putting inside an encrypted file.
     fn unsealed(
-        json: &str,
+        mut backup: BackupData,
         key: impl FnOnce() -> std::result::Result<[u8; 32], String>,
     ) -> std::result::Result<String, String> {
-        let mut backup: BackupData = serde_json::from_str(json).map_err(|e| e.to_string())?;
         let mut key = Some(key);
         let mut opened: Option<[u8; 32]> = None;
         for item in &mut backup.history {
@@ -2161,10 +2209,10 @@ impl ClipboardDB {
     /// label as a plain one would be, and keeps its stored form so that it is not added twice.
     fn sealed_here(
         &self,
-        mut backup: BackupData,
+        backup: &mut BackupData,
         mode: &str,
         key: &[u8; 32],
-    ) -> std::result::Result<String, String> {
+    ) -> std::result::Result<(), String> {
         let mut here: Vec<(String, String, String)> = Vec::new();
         if mode == "merge" {
             let conn = self.conn.lock().map_err(|_| "database busy".to_string())?;
@@ -2199,7 +2247,7 @@ impl ClipboardDB {
                 None => crate::crypto::encrypt(key, &item.raw_content)?,
             };
         }
-        serde_json::to_string(&backup).map_err(|e| e.to_string())
+        Ok(())
     }
 
     /// Restores a backup file ("merge" or "replace") and encrypts what lands in a secure group.
@@ -2228,7 +2276,8 @@ impl ClipboardDB {
         } else {
             file
         };
-        let backup: BackupData = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+        let mut backup: BackupData = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+        drop(json);
         // A protected file carries its sealed entries in clear, to be sealed again here.
         let arrives_clear = backup.history.iter().any(|i| {
             i.is_sensitive && i.content_type == "text" && !crate::crypto::is_encrypted(&i.raw_content)
@@ -2238,15 +2287,10 @@ impl ClipboardDB {
             || backup.groups.iter().any(|g| g.is_secure)
             || (mode != "replace" && !self.secure_groups().map_err(|e| e.to_string())?.is_empty());
         let key = secure.then(key).transpose()?;
-        let json = match &key {
-            Some(key) if arrives_clear => self.sealed_here(backup, mode, key)?,
-            _ => json,
-        };
-        self.restore_from_json(&json, mode).map_err(|e| e.to_string())?;
-        match key {
-            Some(key) => self.seal_secure_items(&key).map_err(|e| e.to_string()),
-            None => Ok(()),
+        if let Some(key) = key.as_ref().filter(|_| arrives_clear) {
+            self.sealed_here(&mut backup, mode, key)?;
         }
+        self.restore_backup(backup, mode, key.as_ref()).map_err(|e| e.to_string())
     }
 
     /// Adds an entry typed by hand, encrypting it at once if its group is secure;

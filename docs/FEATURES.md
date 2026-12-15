@@ -97,8 +97,10 @@ Pinned items and items in a user group are **always** kept. See
 
 ## Backup, restore & export
 
-- **JSON backup/restore** (merge or replace). In the native app a backup can be
-  protected with a password, which encrypts the whole file.
+- **JSON backup/restore** (merge or replace). Full backups include history, groups,
+  image bytes, thumbnails and snippets. Selected exports include only the chosen
+  entries, their images and selected groups. A password encrypts the whole file.
+  See [restore behavior and compatibility](CONFIGURATION.md#backup--restore).
 - **Plain-text export** of a single group or the whole history.
 - **Group import** from a text file.
 
@@ -109,7 +111,7 @@ Pinned items and items in a user group are **always** kept. See
   (AES-256-GCM) and keeps them out of history, search and the type filters. Copying
   one of those texts again does not record it. The key is a file next to the
   database, readable only by your user: it protects the database and backups, not
-  against someone using your session. Backups can only be read with that key. A
+  against someone using your session. Without a backup password, sealed entries still require that key. A
   clear copy that you pinned or put in another group is left as it is.
 - **Hide grouped entries** (optional). History and its search show only entries
   in none of your groups; each group keeps and searches its own.

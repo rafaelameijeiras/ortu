@@ -105,7 +105,7 @@ snippets, backup/restore and export, and the file helpers, so the rules exist on
 - **Rebindable global shortcuts** in Settings, a **popup size** of 100–200 % and
   an option to open the popup centered. Asking for the popup while it is open
   closes it, so the same shortcut or `ortu --popup` toggles it.
-- **Backup choices:** everything, some groups, only the entries in no group
+- **Backup choices:** everything (including snippets and images), some groups, only the entries in no group
   ("Not in a group"), or those plus some groups. Import is two steps: **Select File**
   picks the file, then a password is asked for only if the file has one, and **Restore**
   does it. A wrong password is reported in the dialog and can be typed again. Password

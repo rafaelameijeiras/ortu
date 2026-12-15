@@ -255,11 +255,18 @@ Inside that directory:
 
 ## Backup & restore
 
-- **Backup** writes a JSON file containing history + groups. In the native app it can be
-  everything, some groups, the entries that are in no group ("Not in a group"), or the
-  entries of no group plus some groups.
-- **Restore** supports **merge** (keep existing, add new) or **replace**
-  (clear, then import).
+- **All Data** includes history, groups, snippets, and one copy of each referenced
+  image and thumbnail. Copied file paths are references, not copies of those files.
+- **Selected backups** include only selected groups and/or entries in no group,
+  and their images. They omit snippets and unrelated group memberships.
+- **Merge** adds entries and keeps local snippets when names match.
+- **Replace** replaces history and groups, even with a partial backup. It replaces
+  snippets only when the backup includes them. A failed restore rolls back the changes.
+- **Compatibility:** Ortu 2.6.1 writes version 2 JSON. Older backups (including
+  unversioned files) still import text and groups and leave local snippets intact.
+  Older files recorded image hashes, not pixels: images without matching local data
+  are skipped. To move images to another machine, make a new backup on the original
+  machine and restore it with Ortu 2.6.1 or later.
 - **Export** writes plain text for a single group or the whole history.
 - **Password (native app).** The backup dialog has an optional password. With one, the
   whole file is encrypted (see below); the import dialog asks for it only when the file
@@ -281,8 +288,8 @@ sensitive if your history contains secrets.
   with this machine's key, the export stops and no file is written.
 - **Without a password it is the opposite:** the sealed entries stay sealed with the
   local key, so on another machine they cannot be read unless you also copy
-  `.sensitive_key`. A clear secret is never written to an unprotected file. Labels and
-  group names are in clear in such a file.
+  `.sensitive_key`. Labels, group names, ordinary text, images and snippets are not
+  protected in such a file.
 - **There is no way to recover a lost password.** Export asks for it twice to avoid
   typing slips.
 - Restoring tells a protected file from a plain one by itself: pick the file, and the
