@@ -1,6 +1,6 @@
 [package]
 name = "ortu-app"
-version = "2.6.0"
+version = "2.6.1-rc.1"
 edition = "2024"
 publish = false
 

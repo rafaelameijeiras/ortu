@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1-rc.1] - 2026-12-15
+
+### Fixed
+- Full backups now carry images, thumbnails and snippets to a fresh installation.
+  Selected backups omit unrelated groups and snippets. Older backups remain readable.
+- Save backups atomically and roll back failed restores, including changes to secure groups.
+
 ### Removed
 - The Tauri + SvelteKit app (`src`, `src-tauri`), its release workflow and its tooling. The
   last Tauri release is v2.2.4. The native app is the only app now.
