@@ -128,6 +128,7 @@ pub struct Main {
     snippets: Option<Snippets>,
     /// The "Export Data" or "Import Data" dialog.
     transfer: Option<Transfer>,
+    busy: Option<&'static str>,
     passwords: Passwords,
 }
 
@@ -252,28 +253,64 @@ impl Main {
         self.open_transfer(Transfer::Backup(group.into_iter().collect(), false));
     }
 
-    /// Writes to the chosen file and says how it went; true once written.
+    // Only the UI thread changes dialog state. The worker owns its inputs and
+    // returns through Rune's event queue. A launch failure is handled inline.
+    fn run_transfer<T: Send + 'static>(
+        &mut self,
+        status: &'static str,
+        work: impl FnOnce(&ClipboardDB) -> Result<T, String> + Send + 'static,
+        finish: impl FnOnce(&mut Main, Result<T, String>) + Copy + Send + 'static,
+    ) {
+        if self.busy.is_some() {
+            return;
+        }
+        self.notice = None;
+        self.busy = Some(status);
+        let (me, db) = (self.me.clone(), self.db.clone());
+        let started = std::thread::Builder::new().name("ortu-transfer".into()).spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let db = db.transfer_connection().map_err(|e| e.to_string())?;
+                work(&db)
+            })).unwrap_or_else(|_| Err("Transfer interrupted".into()));
+            me.update(move |s, _| {
+                s.busy = None;
+                finish(s, result);
+            });
+        });
+        if let Err(error) = started {
+            self.busy = None;
+            finish(self, Err(error.to_string()));
+        }
+    }
+
+    fn chosen_path(&mut self, chosen: FileDialogResult, action: &str) -> Option<PathBuf> {
+        match chosen.map_err(|e| e.to_string()).and_then(|path| path.map(validate_path).transpose()) {
+            Ok(path) => path,
+            Err(error) => {
+                self.notify(format!("{action} failed: {error}"));
+                None
+            }
+        }
+    }
+
     fn write_chosen(
         &mut self,
         chosen: FileDialogResult,
-        done: &str,
-        write: impl FnOnce(&ClipboardDB, PathBuf) -> Result<(), String>,
-    ) -> bool {
-        let written = match chosen {
-            Ok(None) => return false,
-            Ok(Some(path)) => validate_path(path).and_then(|path| write(&self.db, path)),
-            Err(e) => Err(e.to_string()),
-        };
-        match written {
-            Ok(()) => {
-                self.notify(done);
-                true
+        done: &'static str,
+        write: impl FnOnce(&ClipboardDB, PathBuf) -> Result<(), String> + Send + 'static,
+    ) {
+        let Some(path) = self.chosen_path(chosen, "Export") else { return };
+        self.run_transfer("Exporting…", move |db| write(db, path), move |s, result| {
+            match result {
+                Ok(()) => {
+                    if matches!(s.transfer, Some(Transfer::Backup(..))) {
+                        s.close_transfer();
+                    }
+                    s.notify(done);
+                }
+                Err(e) => s.notify(format!("Export failed: {e}")),
             }
-            Err(e) => {
-                self.notify(format!("Export failed: {e}"));
-                false
-            }
-        }
+        });
     }
 
     fn export_all(&mut self, tx: &mut Tx) {
@@ -291,7 +328,7 @@ impl Main {
         }
         let options = transfer::options("Text", "txt", Some(format!("{group}_export.txt")));
         tx.save_file(options, |s: &mut Main, chosen, _| {
-            s.write_chosen(chosen, "Exported", |db, path| db.export_group(group, path).map_err(|e| e.to_string()));
+            s.write_chosen(chosen, "Exported", move |db, path| db.export_group(group, path).map_err(|e| e.to_string()));
         });
     }
 
@@ -301,12 +338,9 @@ impl Main {
         let (groups, ungrouped) = (groups.clone(), *ungrouped);
         let password = self.passwords.entered().map(str::to_owned);
         let dir = self.data_dir.clone();
-        let written = self.write_chosen(chosen, "Export successful", |db, path| {
+        self.write_chosen(chosen, "Export successful", move |db, path| {
             db.backup_selection_to_file(&path, Some(groups), ungrouped, password.as_deref(), || crypto::get_or_create_key(&dir))
         });
-        if written {
-            self.close_transfer();
-        }
     }
 
     /// Remembers the chosen backup and whether it asks for a password, unless its dialog was
@@ -315,38 +349,42 @@ impl Main {
         if !matches!(self.transfer, Some(Transfer::Restore { .. })) {
             return;
         }
-        let read = match chosen {
-            Ok(None) => return,
-            Ok(Some(path)) => validate_path(path).and_then(|path| {
-                let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-                Ok((path, crypto::is_protected_backup(&text)))
-            }),
-            Err(e) => Err(e.to_string()),
-        };
-        match read {
-            Ok((path, protected)) => {
-                // A password typed for the previous file is not carried over.
-                self.passwords = Passwords::new();
-                if let Some(Transfer::Restore { file, .. }) = &mut self.transfer {
-                    *file = Some(Picked { path, protected, error: None });
+        let Some(path) = self.chosen_path(chosen, "Import") else { return };
+        self.run_transfer("Reading backup…", move |_| {
+            let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            Ok(Picked { path, protected: crypto::is_protected_backup(&text), error: None })
+        }, |s, result| match result {
+            Ok(picked) => {
+                s.passwords = Passwords::new();
+                if let Some(Transfer::Restore { file, .. }) = &mut s.transfer {
+                    *file = Some(picked);
                 }
             }
-            Err(e) => self.notify(format!("Import failed: {e}")),
-        }
+            Err(e) => s.notify(format!("Import failed: {e}")),
+        });
     }
 
-    /// Restores the picked backup. A failure stays in the dialog, so the password can be typed again.
     fn restore(&mut self) {
-        let Some(Transfer::Restore { replace, file: Some(file) }) = &mut self.transfer else { return };
-        let replace = *replace;
+        let Some(Transfer::Restore { replace, file: Some(file) }) = &self.transfer else { return };
+        let (replace, path) = (*replace, file.path.clone());
         let mode = if replace { "replace" } else { "merge" };
-        let dir = &self.data_dir;
-        let password = self.passwords.entered();
-        let restored = self.db.restore_from_file_with(&file.path, mode, || crypto::get_or_create_key(dir), password);
-        if let Err(e) = restored {
-            file.error = Some(format!("Import failed: {e}"));
-            return;
-        }
+        let dir = self.data_dir.clone();
+        let password = self.passwords.entered().map(str::to_owned);
+        self.run_transfer("Restoring backup…", move |db| {
+            db.restore_from_file_with(&path, mode, || crypto::get_or_create_key(&dir), password.as_deref())
+        }, move |s, result| {
+            if let Err(e) = result {
+                // Leave the selected file in place for a retry with a new password.
+                if let Some(Transfer::Restore { file: Some(file), .. }) = &mut s.transfer {
+                    file.error = Some(format!("Import failed: {e}"));
+                }
+                return;
+            }
+            s.restored(replace);
+        });
+    }
+
+    fn restored(&mut self, replace: bool) {
         self.close_transfer();
         // The group being shown may be gone.
         let groups = self.db.get_categories().unwrap_or_default();
@@ -379,6 +417,9 @@ impl Main {
 
     /// Also asked by the popup, for an entry that may not be on screen here.
     pub fn edit_entry(&mut self, id: i64) {
+        if self.busy.is_some() {
+            return;
+        }
         let item = self.db.get_items_by_ids(&[id]).ok().and_then(|mut items| items.pop());
         let Some(entry) = item.map(Entry::from) else { return };
         let text = entry.text;
@@ -674,6 +715,9 @@ impl Main {
     }
 
     fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        if self.busy.is_some() {
+            return true;
+        }
         if self.entry_menu.is_some() {
             context_menu::key(self, ev, tx);
             return true;
@@ -815,12 +859,18 @@ impl Transfers for Main {
     }
 
     fn close_transfer(&mut self) {
+        if self.busy.is_some() {
+            return;
+        }
         self.transfer = None;
         self.passwords = Passwords::new();
         self.query.focused = true;
     }
 
     fn choose_file(&mut self, tx: &mut Tx) {
+        if self.busy.is_some() {
+            return;
+        }
         match self.transfer {
             Some(Transfer::Backup(..)) => {
                 if !self.passwords.match_up() {
@@ -1976,7 +2026,12 @@ fn view(s: &Main, cx: &mut Cx<Main>) -> El {
             root = root.child(snippets::fill_view::<Main>(filling, s.palette()));
         }
     }
-    if let Some(open) = &s.transfer {
+    if let Some(status) = s.busy {
+        let panel = col()
+            .child(text(status).font(small(14.0, 600.0)).color(p.fg))
+            .child(text("Keep this window open until the transfer finishes.").font(small(12.0, 400.0)).color(p.fg.alpha(0.75)).wrap());
+        root = root.child(editor::dialog::<Main>("transfer-busy", panel, 380.0, &p, |_| {}));
+    } else if let Some(open) = &s.transfer {
         root = root.child(transfer::view::<Main>(open, &s.list.groups, &s.passwords, s.palette()));
     }
     if let Some(notice) = &s.notice {
@@ -2047,6 +2102,7 @@ fn app(
                 entry_menu: None,
                 snippets: None,
                 transfer: None,
+                busy: None,
                 passwords: Passwords::new(),
             };
             main.sync(stack, paused);
@@ -2062,7 +2118,10 @@ fn app(
                 s.refresh();
             }
         })
-        .on_close(|s, _| s.forget())
+        .on_close_request(|s, _| {
+        if s.busy.is_some() { rune::CloseResponse::Defer } else { rune::CloseResponse::Close }
+    })
+    .on_close(|s, _| s.forget())
 }
 
 /// The window to hand to `rune::open_window`, and the way to its state.
@@ -2180,9 +2239,21 @@ mod tests {
             self.main.frame(1.0);
         }
 
+        fn wait_for_transfer(&mut self) {
+            let deadline = std::time::Instant::now() + Duration::from_secs(30);
+            while self.main.state.busy.is_some() {
+                assert!(std::time::Instant::now() < deadline, "transfer did not finish");
+                std::thread::sleep(Duration::from_millis(5));
+                self.settle();
+            }
+        }
+
         fn click(&mut self, key: &str) {
             self.main.click(key);
             self.settle();
+            if key == "transfer-restore" {
+                self.wait_for_transfer();
+            }
         }
 
         fn press(&mut self, key: Key, mods: Mods) {
@@ -2268,6 +2339,7 @@ mod tests {
         fn choose(&mut self, path: Option<PathBuf>) {
             self.main.resolve_file_dialog(path).unwrap();
             self.settle();
+            self.wait_for_transfer();
         }
 
         fn asked(&self) -> Option<(rune::FileDialogKind, Option<String>, Vec<(String, Vec<String>)>)> {
@@ -2317,6 +2389,57 @@ mod tests {
         let texts = w.texts();
         let at = |label: &str| texts.iter().position(|t| t == label).unwrap_or_else(|| panic!("no {label}"));
         assert!(at("Backup") < at("Restore") && at("Restore") < at("Export All (.txt)") && at("Export All (.txt)") < at("Snippets"));
+        w.close();
+    }
+
+    #[test]
+    fn transfer_keeps_ui_responsive() {
+        use std::sync::mpsc;
+        let mut w = two_groups("transfer-busy");
+        w.menu("menu-backup");
+        let (entered, started) = mpsc::channel();
+        let (release, blocked) = mpsc::channel();
+        let original = w.db.clone();
+        let ui = std::thread::current().id();
+        w.main.state.run_transfer("Exporting…", move |db| {
+            entered.send((std::thread::current().id(), std::ptr::eq(db, original.as_ref()))).unwrap();
+            blocked.recv_timeout(Duration::from_secs(10)).map_err(|e| e.to_string())
+        }, |s, result| {
+            result.unwrap();
+            s.close_transfer();
+        });
+        let (worker, shared) = started.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_ne!(worker, ui);
+        assert!(!shared, "the worker must not hold the UI's database mutex");
+        // A second submission must not start another worker or change the status.
+        let duplicate = w.dir.join("duplicate.json");
+        w.main.state.backup(Ok(Some(duplicate.clone())));
+        assert_eq!(w.main.state.busy, Some("Exporting…"));
+        w.main.state.me.update(|s, _| s.notify("UI event processed"));
+        w.plain(Key::Escape);
+        assert!(w.shows("UI event processed") && w.shows("Exporting…"));
+        assert!(w.main.state.transfer.is_some());
+        assert_eq!(w.main.request_close(), rune::CloseResponse::Defer);
+        release.send(()).unwrap();
+        w.wait_for_transfer();
+        assert!(!duplicate.exists() && !w.shows("Exporting…"));
+        assert!(w.main.state.transfer.is_none());
+        w.close();
+    }
+
+    #[test]
+    fn transfer_error_allows_retry() {
+        let mut w = two_groups("transfer-retry");
+        w.menu("menu-backup");
+        w.click("transfer-go");
+        // A directory cannot be replaced with a file. This fails on the worker.
+        w.choose(Some(w.dir.clone()));
+        assert!(shows_text(&w, "Export failed") && w.shows("Export Data"));
+        w.click("transfer-go");
+        let file = w.dir.join("retry.json");
+        w.choose(Some(file.clone()));
+        assert!(file.is_file() && w.shows("Export successful"));
+        assert!(w.main.state.busy.is_none() && w.main.state.transfer.is_none());
         w.close();
     }
 
