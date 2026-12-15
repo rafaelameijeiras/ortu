@@ -1391,7 +1391,13 @@ fn cold_start(request: Request) -> Option<Option<Request>> {
     }
 }
 
+const VERSION_LABEL: &str = concat!("Ortu v", env!("CARGO_PKG_VERSION"));
+
 fn main() {
+    if std::env::args_os().skip(1).any(|a| a == "--version" || a == "-V") {
+        println!("{VERSION_LABEL}");
+        return;
+    }
     if std::env::args().any(|a| a == "--default-conf") {
         print!("{}", config::default_conf());
         return;

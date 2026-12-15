@@ -551,6 +551,17 @@ fn view(s: &Settings, cx: &mut Cx<Settings>) -> El {
         .child(row().w_full().h(48.0).center().child(tabs))
         .child(el().h(1.0).w_full().fill(p.overlay.alpha(0.08)))
         .child(body)
+        .child(el().h(1.0).w_full().fill(p.overlay.alpha(0.08)))
+        .child(
+            row()
+                .w_full()
+                .h(34.0)
+                .px(16.0)
+                .center_y()
+                .child(text(crate::VERSION_LABEL).font(tok::TextStyle::new(12.0, 600.0)).color(p.fg.alpha(0.8)))
+                .child(el().grow(1.0))
+                .child(text("MIT License").font(tok::TextStyle::new(12.0, 400.0)).color(p.fg.alpha(0.65))),
+        )
 }
 
 #[cfg(test)]
@@ -572,6 +583,11 @@ mod tests {
 
     impl Windows {
         fn open(name: &str, fill: impl FnOnce(&ClipboardDB)) -> Windows {
+            // Tall enough for tests that click the last setting without scrolling.
+            Self::with_height(name, 1500.0, fill)
+        }
+
+        fn with_height(name: &str, height: f32, fill: impl FnOnce(&ClipboardDB)) -> Windows {
             let dir = std::env::temp_dir().join(format!("ortu-rune-settings-{name}-{}", std::process::id()));
             let db = Arc::new(ClipboardDB::open(Some(&dir)).unwrap());
             fill(&db);
@@ -580,8 +596,7 @@ mod tests {
             let mut popup = build.headless_runtime(crate::SIZE, Env::new(true, 1.0));
             popup.state.refresh();
             popup.frame(0.0);
-            // Tall enough to show every setting.
-            let mut settings = app(db.clone(), handle).headless_runtime((SIZE.0, 1400.0), Env::new(true, 1.0));
+            let mut settings = app(db.clone(), handle).headless_runtime((SIZE.0, height), Env::new(true, 1.0));
             settings.frame(0.0);
             Windows { dir, db, popup, settings }
         }
@@ -758,6 +773,24 @@ mod tests {
         let of = |key| action(&KeyEvent { key, mods: Mods::default() });
         assert_eq!(of(Key::Escape), Some(Action::Close));
         assert_eq!((of(Key::Tab), of(Key::Text(" ".into()))), (None, None));
+    }
+
+    #[test]
+    fn the_version_stays_at_the_foot_of_both_tabs() {
+        let mut w = Windows::with_height("version", SIZE.1, |_| {});
+        let version = concat!("Ortu v", env!("CARGO_PKG_VERSION"));
+        let position = |rt: &Runtime<Settings>| {
+            rt.elements().into_iter().find(|e| e.text.as_deref() == Some(version)).unwrap().rect
+        };
+        let footer = position(&w.settings);
+        assert!(footer[1] >= SIZE.1 - 34.0 && footer[1] + footer[3] <= SIZE.1);
+        press(&mut w.settings, Key::End, Mods::default());
+        assert_eq!(position(&w.settings), footer);
+        w.click("tab-help");
+        assert_eq!(position(&w.settings), footer);
+        press(&mut w.settings, Key::End, Mods::default());
+        assert_eq!(position(&w.settings), footer);
+        w.close();
     }
 
     #[test]

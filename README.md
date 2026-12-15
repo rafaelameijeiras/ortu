@@ -241,6 +241,7 @@ Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCU
 | `ortu --popup` | Open or close the quick popup (starts Ortu if needed) |
 | `ortu --paste-next` / `ortu --copy-stack` | Paste the next item of the stack / copy the selection to it |
 | `ortu --main` / `ortu --settings` | Open the main window / the settings |
+| `ortu --version` / `ortu -V` | Print the installed version without starting Ortu |
 | `ortu --hidden` | Start in the tray with no window, as the login entry does |
 
 The popup can be resized and reopens at that size; `Ctrl+0` (`⌘0`) restores the default. On niri it needs the window rule below to stay floating.
