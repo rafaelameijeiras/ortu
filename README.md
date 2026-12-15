@@ -188,7 +188,9 @@ See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## Install
 
-Linux x86_64 and macOS Apple silicon; run it again to update:
+The installers use the **latest stable release** by default. Run again to update.
+
+Linux x86_64 and macOS Apple silicon:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | sh
@@ -199,6 +201,8 @@ Windows 10/11 (64-bit), in PowerShell:
 ```powershell
 irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
 ```
+
+To [choose a version](docs/INSTALL_NATIVE.md#choose-a-version), set `ORTU_VERSION` to an exact tag (e.g. `v2.6.0`), `prerelease` (latest published preview), or `native` (rolling build).
 
 On macOS, open **Ortu** from `~/Applications/Ortu.app`. The executable stays in `~/.local/bin/ortu`.
 

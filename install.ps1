@@ -1,13 +1,34 @@
 # Installs or updates the native Ortu on Windows (x86_64) for the current user.
 #   irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
-# Run it again to update. The binary comes from the rolling "native" release.
+# ORTU_VERSION: latest (default), prerelease, native, or an exact tag.
 $ErrorActionPreference = 'Stop'
 # The progress bar makes Invoke-WebRequest many times slower.
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = 'rafaelameijeiras/ortu-rune'
 $asset = 'ortu-native-windows-x86_64.exe'
-$url = if ($env:ORTU_URL) { $env:ORTU_URL } else { "https://github.com/$repo/releases/download/native/$asset" }
+$url = if ($env:ORTU_URL) {
+    $env:ORTU_URL
+} elseif (-not $env:ORTU_VERSION -or $env:ORTU_VERSION -eq 'latest') {
+    "https://github.com/$repo/releases/latest/download/$asset"
+} else {
+    $tag = $env:ORTU_VERSION
+    if ($tag -eq 'prerelease') {
+        $page = 1
+        $candidates = do {
+            $releases = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=100&page=$page"
+            $releases | Where-Object { $_.prerelease -and -not $_.draft -and $_.tag_name -ne 'native' }
+            $page++
+        } while ($releases.Count -eq 100)
+        $latest = $candidates | Sort-Object published_at -Descending | Select-Object -First 1
+        if (-not $latest) { throw 'Ortu: no published prerelease found.' }
+        $tag = $latest.tag_name
+    }
+    if ($tag -notmatch '^[a-zA-Z0-9._+-]+$' -or $tag -in '.', '..') {
+        throw 'Ortu: invalid release tag.'
+    }
+    "https://github.com/$repo/releases/download/$tag/$asset"
+}
 $dir = if ($env:ORTU_INSTALL_DIR) { $env:ORTU_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\Ortu' }
 $exe = Join-Path $dir 'ortu.exe'
 

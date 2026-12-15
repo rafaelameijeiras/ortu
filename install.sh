@@ -1,12 +1,57 @@
 #!/bin/sh
 # Installs or updates the native Ortu on Linux (x86_64) and macOS (Apple silicon) into ~/.local.
 #   curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | sh
-# Run it again to update. The binary comes from the rolling "native" release.
+# ORTU_VERSION: latest (default), prerelease, native, or an exact tag.
 set -eu
 
 REPO="rafaelameijeiras/ortu-rune"
 BIN_DIR="${ORTU_BIN_DIR:-$HOME/.local/bin}"
-BASE_URL="${ORTU_BASE_URL:-https://github.com/$REPO/releases/download/native}"
+
+latest_prerelease() {
+    command -v python3 >/dev/null 2>&1 || {
+        echo 'Ortu: prerelease needs Python 3. Alternatively, set ORTU_VERSION to an exact tag.' >&2
+        return 1
+    }
+    python3 - "$REPO" <<'PY'
+import json, sys, urllib.request
+
+latest = None
+page = 1
+while True:
+    url = f'https://api.github.com/repos/{sys.argv[1]}/releases?per_page=100&page={page}'
+    with urllib.request.urlopen(url, timeout=30) as response:
+        releases = json.load(response)
+    for release in releases:
+        if release['draft'] or not release['prerelease'] or release['tag_name'] == 'native':
+            continue
+        if latest is None or release['published_at'] > latest['published_at']:
+            latest = release
+    if len(releases) < 100:
+        break
+    page += 1
+if not latest:
+    sys.exit('Ortu: no published prerelease found.')
+print(latest['tag_name'])
+PY
+}
+
+download_url() {
+    if [ -n "${ORTU_URL:-}" ]; then
+        echo "$ORTU_URL"
+    elif [ -n "${ORTU_BASE_URL:-}" ]; then
+        echo "$ORTU_BASE_URL/$ASSET"
+    else
+        tag=${ORTU_VERSION:-latest}
+        case "$tag" in
+            latest) echo "https://github.com/$REPO/releases/latest/download/$ASSET"; return ;;
+            prerelease) tag=$(latest_prerelease) || return 1 ;;
+        esac
+        case "$tag" in
+            ''|.|..|*[!a-zA-Z0-9._+-]*) echo 'Ortu: invalid release tag.' >&2; return 1 ;;
+        esac
+        echo "https://github.com/$REPO/releases/download/$tag/$ASSET"
+    fi
+}
 
 main() {
     case "$(uname -s)-$(uname -m)" in
@@ -18,10 +63,11 @@ main() {
             ;;
     esac
 
+    url=$(download_url)
     mkdir -p "$BIN_DIR"
     tmp=$(mktemp "$BIN_DIR/.ortu.XXXXXX")
     trap 'rm -f "$tmp"' EXIT
-    curl -fSL --progress-bar -o "$tmp" "${ORTU_URL:-$BASE_URL/$ASSET}"
+    curl -fSL --progress-bar -o "$tmp" "$url"
     chmod 755 "$tmp"
     if [ "$(uname -s)" = "Darwin" ]; then
         xattr -d com.apple.quarantine "$tmp" 2>/dev/null || true

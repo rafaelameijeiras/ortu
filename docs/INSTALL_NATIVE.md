@@ -12,7 +12,7 @@ replacing anything; do not touch other machines.
 curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | sh
 ```
 
-It downloads the binary from the rolling `native` release into `~/.local/bin/ortu`
+It downloads the binary from the latest stable release into `~/.local/bin/ortu`
 and adds a launcher to the Linux applications menu or `~/Applications/Ortu.app`
 on macOS. Both open the main window. Run the installer again to update, then
 restart Ortu. Back up first (step 2 below), then skip to step 3.
@@ -29,6 +29,29 @@ first to skip it). Run it again to update; a running copy is stopped and
 restarted. The data folder is `%APPDATA%\com.ortu.clipboard`. Default shortcuts: `Alt+V` popup, `Alt+Shift+V` paste next,
 `Ctrl+Shift+C` copy to the stack. Windows SmartScreen may warn: the file is not
 signed.
+
+### Choose a version
+
+| `ORTU_VERSION` | Installs |
+| --- | --- |
+| unset or `latest` | GitHub's latest stable release |
+| `v2.6.0` | That exact [release tag](https://github.com/rafaelameijeiras/ortu-rune/releases) (must include a native binary for your platform) |
+| `prerelease` | Most recently published prerelease, excluding `native`. This can be older than stable. Requires Python 3 on Linux and macOS. |
+| `native` | Rolling build from the native workflow |
+
+Linux and macOS: set the variable on **sh**, not curl.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.sh | ORTU_VERSION=prerelease sh
+```
+
+Windows PowerShell:
+
+```powershell
+$env:ORTU_VERSION = 'v2.6.0'
+irm https://raw.githubusercontent.com/rafaelameijeiras/ortu-rune/main/install.ps1 | iex
+Remove-Item Env:ORTU_VERSION
+```
 
 ## 1. Build from source
 
