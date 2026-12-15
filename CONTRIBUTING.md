@@ -23,8 +23,8 @@ project layout. The short version:
 
 ```bash
 git clone https://github.com/rafaelameijeiras/ortu-rune.git
-cd ortu-rune/experiments/rune-popup
-cargo run
+cd ortu-rune
+cargo run -p ortu-app
 ```
 
 ## Branch & PR workflow
@@ -47,8 +47,7 @@ Keep PRs scoped — several small PRs are easier to review than one large one.
 Before pushing, make sure the tests pass:
 
 ```bash
-cd crates/ortu-core && cargo test
-cd experiments/rune-popup && cargo test
+cargo test --workspace --locked
 ```
 
 If you touched Rust, also run `cargo fmt` and `cargo clippy`.
@@ -78,7 +77,7 @@ docs: clarify retention modes
 ## Versioning & changelog
 
 - Ortu follows [Semantic Versioning](https://semver.org).
-- Maintainers bump the version in `experiments/rune-popup/Cargo.toml`; see [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md).
+- Maintainers bump the version in `crates/ortu-app/Cargo.toml`; see [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md).
 - Note user-facing changes in [CHANGELOG.md](CHANGELOG.md) (Unreleased section).
 
 ## Reporting security issues

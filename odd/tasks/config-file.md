@@ -1,5 +1,5 @@
 # Config file for Ortu native (feat/config-file)
-Objective: ~/.config/ortu/config.toml fixes settings and every key; --default-conf prints the commented example. Branch feat/config-file, runner: cargo test in experiments/rune-popup.
+Objective: ~/.config/ortu/config.toml fixes settings and every key; --default-conf prints the commented example. Branch feat/config-file, runner: `cargo test -p ortu-app` from the workspace root.
 
 ## Specs
 S1 "poder configurar todo": every shortcut (global ones and every popup / main-window key) is configurable.

@@ -2566,6 +2566,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ortu-app"
+version = "2.6.0"
+dependencies = [
+ "chrono",
+ "image",
+ "ortu-core",
+ "rune",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "ortu-core"
 version = "0.1.0"
 dependencies = [
@@ -2590,18 +2602,6 @@ dependencies = [
  "wayland-client",
  "wayland-protocols-wlr",
  "wl-clipboard-rs",
-]
-
-[[package]]
-name = "ortu-rune-popup"
-version = "2.6.0"
-dependencies = [
- "chrono",
- "image",
- "ortu-core",
- "rune",
- "serde_json",
- "toml",
 ]
 
 [[package]]

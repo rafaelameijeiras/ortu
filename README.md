@@ -128,8 +128,7 @@ snippets, backup/restore and export, and the file helpers, so the rules exist on
 Build and run it with:
 
 ```sh
-cd experiments/rune-popup
-cargo build --release
+cargo build --release --locked
 ./target/release/ortu
 ```
 
@@ -268,9 +267,9 @@ You need a stable [Rust toolchain](https://www.rust-lang.org/tools/install) and 
 
 ```sh
 git clone https://github.com/rafaelameijeiras/ortu-rune.git
-cd ortu-rune/experiments/rune-popup
+cd ortu-rune
 cargo build --release   # produces target/release/ortu
-cargo test
+cargo test --workspace --locked
 ```
 
 **Linux on Wayland (runtime):** `wtype`, used to send the paste and copy shortcuts. On Linux, text is pasted with `Shift+Insert` and written to the primary selection too, so it also works in terminals.
@@ -299,7 +298,7 @@ More detail in **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[docs/BUILD_
 
 ## Versioning
 
-The version lives in `experiments/rune-popup/Cargo.toml`. Ortu follows [Semantic Versioning](https://semver.org). Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+The version lives in `crates/ortu-app/Cargo.toml`. Ortu follows [Semantic Versioning](https://semver.org). Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 

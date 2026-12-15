@@ -6,7 +6,7 @@ not interface: storage, encryption and clipboard capture.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│  experiments/rune-popup  (the `ortu` binary)               │
+│  crates/ortu-app         (the `ortu` binary)               │
 │  ┌───────────────┐ ┌──────────────┐ ┌───────────────────┐ │
 │  │  Quick popup  │ │ Main window  │ │ Settings and help │ │
 │  └───────┬───────┘ └──────┬───────┘ └─────────┬─────────┘ │
@@ -39,7 +39,7 @@ not interface: storage, encryption and clipboard capture.
 The core knows nothing about the interface. It reaches the application through the
 `CaptureHost` trait (database, key, "something was stored", pause flag).
 
-## The app (`experiments/rune-popup`)
+## The app (`crates/ortu-app`)
 
 | Area | Files |
 |------|-------|

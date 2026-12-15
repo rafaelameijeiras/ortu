@@ -11,7 +11,7 @@ How to build Ortu and work on it.
 
 ```bash
 git clone https://github.com/rafaelameijeiras/ortu-rune.git
-cd ortu-rune/experiments/rune-popup
+cd ortu-rune
 cargo build --release     # target/release/ortu
 ```
 
@@ -24,9 +24,11 @@ keeps your real history out of the way:
 
 ## Project layout
 
+Run Cargo from the repository root. Both packages share `Cargo.lock`, `.cargo/config.toml` and `target/`. Use `cargo run -p ortu-app` to launch the `ortu` binary.
+
 ```
 crates/ortu-core/        the shared core: database, capture, encryption
-experiments/rune-popup/  the app (the `ortu` binary)
+crates/ortu-app/         the app (the `ortu` binary)
 assets/                  logo and icons the app and the installer use
 docs/                    these guides
 scripts/                 helper scripts (CopyQ export, backup opener)
@@ -38,8 +40,7 @@ See [Architecture](ARCHITECTURE.md) for what each part does.
 ## Tests
 
 ```bash
-cd crates/ortu-core && cargo test
-cd experiments/rune-popup && cargo test
+cargo test --workspace --locked
 ```
 
 The app's tests run the real windows without a display, and use a database of their own

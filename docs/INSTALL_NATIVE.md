@@ -58,7 +58,7 @@ Remove-Item Env:ORTU_VERSION
 
 ```sh
 git clone https://github.com/rafaelameijeiras/ortu-rune.git
-cd ortu-rune/experiments/rune-popup
+cd ortu-rune
 cargo build --release        # about 4 minutes; produces target/release/ortu
 ```
 

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docs about the Tauri build, the code signing policy and the founder story.
 
 ### Changed
+- Build and test the native app and core together from the repository root using a single
+  Cargo workspace. The executable is still `ortu`.
 - The README and the docs describe a project of its own: it began as a fork and no longer
   shares code with the original. The original author keeps the credit and the license.
 - The logo and icons moved to `assets/`.

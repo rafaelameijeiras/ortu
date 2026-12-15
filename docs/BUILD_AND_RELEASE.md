@@ -3,8 +3,7 @@
 ## Local build
 
 ```bash
-cd experiments/rune-popup
-cargo build --release
+cargo build --release --locked
 ```
 
 The binary is `target/release/ortu` (`ortu.exe` on Windows). It is self-contained: no
@@ -19,7 +18,7 @@ The release profile is tuned for a small, fast binary (`lto`, one codegen unit, 
 | `CI` | pushes and pull requests to `main` | Tests the core and the app on Linux |
 | `native build` | pushes to `main` that touch the app or the core, or by hand | Tests and builds Linux, Windows and macOS, and attaches the binaries to a release |
 
-Changes to [native.yml](../.github/workflows/native.yml) on `main` also trigger a build.
+Changes to the root `Cargo.toml`, `Cargo.lock`, `.cargo/` or [native.yml](../.github/workflows/native.yml) on `main` also trigger a build.
 Pushes update only the rolling `native` release. Pushing a tag does **not** start a build.
 
 GitHub often has no free arm64 macOS runner and cancels that one job from the queue. The
@@ -44,7 +43,7 @@ not infer it from the tag. Choose `release_tag` before running the workflow:
 1. Confirm the requested version and channel. For a new release, check that the tag
    and release are unused. **Do not pre-create the release.** Rerunning against an
    existing release replaces matching binaries but preserves its classification.
-2. Set `version` in `experiments/rune-popup/Cargo.toml` and the matching `Cargo.lock`
+2. Set `version` in `crates/ortu-app/Cargo.toml` and the matching root `Cargo.lock`
    entry **without** the `v` prefix. Date the new section in [CHANGELOG.md](../CHANGELOG.md).
 3. Test, commit as `chore: release native vX.Y.Z` (include any prerelease suffix),
    and push to `main` with approval. Verify the intended commit is on `main`.

@@ -1,6 +1,6 @@
 # Native app notes
 
-Details of the app (`experiments/rune-popup`) beyond the basics, with where each one lives in the code.
+Details of the app (`crates/ortu-app`) beyond the basics, with where each one lives in the code.
 
 ## What changed
 
