@@ -1,7 +1,7 @@
 # Ortu Documentation
 
 Welcome to the Ortu docs. Ortu is a fast, local-first, privacy-focused clipboard
-manager built with Tauri (Rust) and SvelteKit.
+manager, a native app written in Rust.
 
 ## Guides
 
@@ -12,28 +12,17 @@ manager built with Tauri (Rust) and SvelteKit.
 | [Configuration](CONFIGURATION.md) | Settings, retention modes, storage locations |
 | [Migrating from CopyQ](MIGRATING_FROM_COPYQ.md) | Export your CopyQ items and import them into Ortu |
 | [Shortcuts](SHORTCUTS.md) | All keyboard shortcuts (global & in-app) |
-| [Native app changes](NATIVE_CHANGES.md) | What this fork adds to the native app, and on which platforms |
+| [Native app notes](NATIVE_CHANGES.md) | Entry menu, shortcuts, backups and other app details, with where they live in the code |
 | [Development](DEVELOPMENT.md) | Getting set up, project structure, conventions |
-| [Build & Release](BUILD_AND_RELEASE.md) | Building installers and publishing releases |
-| [Privacy & Security](PRIVACY_AND_SECURITY.md) | Data handling, encryption, signing |
-| [Code Signing Policy](CODE_SIGNING_POLICY.md) | Who signs releases, and how to verify them |
+| [Build & Release](BUILD_AND_RELEASE.md) | Building, CI and publishing releases |
+| [Privacy & Security](PRIVACY_AND_SECURITY.md) | Data handling and encryption |
 | [FAQ](FAQ.md) | Common questions & troubleshooting |
 | [Roadmap](ROADMAP.md) | Planned work |
-| [Founder Story](FOUNDER_STORY.md) | Why Ortu exists (the geeky origin story) |
-
-## Engineering notes
-
-Deep-dives and post-mortems kept for historical context:
-
-- [macOS direct-paste investigation](macos-direct-paste-investigation.md)
-- [Windows crash post-mortem](WINDOWS_CRASH_POSTMORTEM.md)
 
 ## Project links
 
-- Website: <https://ortu.abhijithpsubash.com/>
-- Source: <https://github.com/abhijith-p-subash/ortu>
-- Issues: <https://github.com/abhijith-p-subash/ortu/issues>
-- Releases: <https://github.com/abhijith-p-subash/ortu/releases>
-- Support: <https://buymeacoffee.com/abhijithpsubash>
+- Source: <https://github.com/rafaelameijeiras/ortu>
+- Issues: <https://github.com/rafaelameijeiras/ortu/issues>
+- Releases: <https://github.com/rafaelameijeiras/ortu/releases>
 - Changelog: [../CHANGELOG.md](../CHANGELOG.md)
 - Contributing: [../CONTRIBUTING.md](../CONTRIBUTING.md)

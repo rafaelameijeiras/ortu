@@ -16,9 +16,8 @@ Ortu is actively developed; security fixes target the **latest release** and the
 
 Instead, report privately via one of:
 
-- GitHub's [private vulnerability reporting](https://github.com/abhijith-p-subash/ortu/security/advisories/new)
-  (Security → Report a vulnerability), or
-- Email: **abhijith.p.subash@gmail.com**
+- GitHub's [private vulnerability reporting](https://github.com/rafaelameijeiras/ortu/security/advisories/new)
+  (Security → Report a vulnerability).
 
 Please include:
 
@@ -42,7 +41,7 @@ issue before any public disclosure.
 - Ortu is **local-first**: clipboard data is stored only on the device.
 - Sensitive (masked) items are encrypted at rest with AES‑256‑GCM; the key lives
   in a `0600` file in the app-data directory.
-- Updates are verified against a public signing key embedded in the app.
+- Ortu does not check for or install updates by itself.
 
 For the full model and its limits, see
 [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md).

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- The Tauri + SvelteKit app (`src`, `src-tauri`), its release workflow and its tooling. The
+  last Tauri release is v2.2.4. The native app is the only app now.
+- Docs about the Tauri build, the code signing policy and the founder story.
+
+### Changed
+- The README and the docs describe a project of its own: it began as a fork and no longer
+  shares code with the original. The original author keeps the credit and the license.
+- The logo and icons moved to `assets/`.
+
 ## [2.6.0] - 2026-12-15
 
 ### Added

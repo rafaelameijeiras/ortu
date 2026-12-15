@@ -57,31 +57,21 @@ Accessibility → enable Ortu. The app links you there when needed.
 
 ## Windows
 
-**The app won't start / shows a blank window.**
-Ensure the WebView2 Runtime is installed (most Windows 10/11 systems have it).
+**Windows says "Windows protected your PC".**
+The binary is not signed. Click **More info** → **Run anyway**.
 
 ## Linux
 
-**Build fails with missing libraries.**
-Install the WebKitGTK/GTK dev packages listed in
-[DEVELOPMENT.md](DEVELOPMENT.md#prerequisites).
+**Pasting does nothing on Wayland.**
+Install `wtype`; Ortu uses it to send the paste keystroke.
 
 ## Updates
 
 **How do updates work?**
-Ortu checks GitHub Releases and shows a notice when a newer version exists — in
-the main window and in the quick popup. Clicking **Download update** opens the
-installer for your OS and architecture; you install it the same way you did the
-first time. Ortu does not replace itself in place. See
-[BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md#update-flow).
-
-**Why doesn't Ortu install updates by itself?**
-In-app installation needs signed builds to be reliable, and Ortu is not yet code
-signed on macOS or Windows. Until that is in place, the download-and-install
-path is the one that actually works. See
-[CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+Run the installer again (`install.sh` on Linux and macOS, `install.ps1` on Windows). Ortu
+does not check for new versions or replace itself.
 
 ## Still stuck?
 
-Search [existing issues](https://github.com/abhijith-p-subash/ortu/issues) or
+Search [existing issues](https://github.com/rafaelameijeiras/ortu/issues) or
 open a new one with your OS, app version, and steps to reproduce.

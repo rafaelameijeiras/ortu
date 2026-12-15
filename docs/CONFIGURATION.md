@@ -19,7 +19,7 @@ SQLite database — there are no external config files to edit by hand.
 | Pause capture (header pill) | `capture_paused` | `0` \| `1` | `0` (capturing) |
 | Keep history for | `retention_days` | `reboot` \| `0` \| `7` \| `30` \| `90` | `0` (forever) |
 | Max items | `retention_max_items` | `0` (unlimited), `500`, `1000`, `5000`, `10000` or any custom number | `0` |
-| Global shortcuts | `shortcut_<action>` | Tauri accelerator string | see [SHORTCUTS.md](SHORTCUTS.md) |
+| Global shortcuts | `shortcut_<action>` | Accelerator string | see [SHORTCUTS.md](SHORTCUTS.md) |
 
 > Keys not listed here (e.g. `boot_session_id`, `fts_built`) are internal
 > bookkeeping and should not be edited.
@@ -56,7 +56,7 @@ the stored value at launch, a reboot happened and the wipe runs once.
 ## Global shortcuts
 
 The three global hotkeys are user-rebindable from Settings → Global Shortcuts,
-with a one-click **Restore defaults**. They're persisted as Tauri accelerator
+with a one-click **Restore defaults**. They're persisted as accelerator
 strings under `shortcut_open_popup`, `shortcut_copy_stack`, and
 `shortcut_paste_stack`. Full list & defaults: [SHORTCUTS.md](SHORTCUTS.md).
 
@@ -289,7 +289,6 @@ sensitive if your history contains secrets.
   password is asked for only if it needs one; "Restore" then imports it. A missing or wrong
   password changes nothing and is reported in the dialog, where it can be typed again. A file asking for settings beyond what the app accepts
   (memory above 256 MiB, for example) is refused before any work is done.
-- The Tauri front end cannot open these files; use the native app.
 - **Opening one outside Ortu.** `scripts/open-backup.py` decrypts a protected backup
   with the password (it needs `pip install argon2-cffi cryptography`). By default it
   prints only the counts; `--show` prints the entries and `-o out.json` writes the
@@ -304,7 +303,4 @@ sensitive if your history contains secrets.
 
 - **Autostart on login** is enabled by the app on first run. Turn it off with
   **Start at login** in Settings.
-- **Update notices** check GitHub Releases via the Tauri updater plugin and show
-  a banner when a newer version exists; the download and install happen in your
-  browser and the platform installer, not inside Ortu. The update endpoint and
-  public key live in `tauri.conf.json`.
+- **Updates:** Ortu does not check for new versions. Run the installer again to update.

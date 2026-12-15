@@ -22,8 +22,7 @@
 
 ## Checklist
 
-- [ ] `npm run check` passes (0 errors / 0 warnings)
-- [ ] `cargo check` passes in `src-tauri/`
+- [ ] `cargo test` passes in `crates/ortu-core` and `experiments/rune-popup`
 - [ ] (If Rust changed) `cargo fmt` and `cargo clippy` run
 - [ ] Builds/behaves cross-platform, or platform-specific paths are `#[cfg]`-gated and noted
 - [ ] Docs updated (`README` / `docs/`) where relevant

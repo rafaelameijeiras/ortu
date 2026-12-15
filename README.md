@@ -1,28 +1,24 @@
-> [!IMPORTANT]
-> **This is a personal fork of [Ortu](https://github.com/abhijith-p-subash/ortu)** by
-> [Abhijith P Subash](https://github.com/abhijith-p-subash), adapted to my own use.
-> It is not the official project and its author does not maintain or support it.
-> For the original app, go to the upstream repository.
->
-> See [what differs from upstream](#differences-from-upstream) and the
-> [native rewrite](#native-rewrite).
+> [!NOTE]
+> Ortu began as a fork of the Ortu clipboard manager by Abhijith P Subash and keeps his
+> MIT license and copyright. Its front end was rewritten from scratch as a native
+> [Rune](https://github.com/anomalyco/rune) UI and the original app is gone, so this is a
+> different program now.
 
 <div align="center">
 
-<img src="static/logo.png" alt="Ortu" width="96" height="96" />
+<img src="assets/logo.png" alt="Ortu" width="96" height="96" />
 
 # Ortu
 
 **A fast, local-first, privacy-focused clipboard manager.**
 
-Native Rust UI ([Rune](https://github.com/anomalyco/rune)) on a shared core crate + SQLite. The previous Tauri + SvelteKit front end is still in the repository but is no longer the main build.
+Native Rust UI ([Rune](https://github.com/anomalyco/rune)) on a shared core crate + SQLite.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue.svg)](#supported-platforms)
 [![Release](https://img.shields.io/github/v/release/rafaelameijeiras/ortu?sort=semver)](https://github.com/rafaelameijeiras/ortu/releases)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00.svg?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/abhijithpsubash)
 
-[Website](https://ortu.abhijithpsubash.com/) · [Features](#features) · [Install](#install) · [Build from source](#build-from-source) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
+[Features](#features) · [Install](#install) · [Build from source](#build-from-source) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -36,15 +32,16 @@ It captures **text, images, and files**, auto-organizes clips into groups, masks
 
 > Local-first by design: no account, no telemetry, no cloud sync. Your clipboard stays on your device.
 
-## Native rewrite
+## Why native
 
-This fork is moving away from the original architecture. The upstream app is a
-Tauri shell around a SvelteKit web UI; this fork replaces the front end with a
+The original app is a Tauri shell around a SvelteKit web UI. Here the front end is a
 **native [Rune](https://github.com/anomalyco/rune) UI** written in Rust, in the same repository.
+Once it covered everything, the Tauri build was removed; the last one is
+[v2.2.4](https://github.com/rafaelameijeiras/ortu/releases/tag/v2.2.4), kept in the tags.
 
-The Tauri build is a 15 MB binary plus a full browser engine: on Linux it loads
+The Tauri build was a 15 MB binary plus a full browser engine: on Linux it loaded
 WebKitGTK, JavaScriptCore and GTK (143 shared libraries, about 280 MB of
-libraries on disk) and runs the UI in a web-view process tree. The native app
+libraries on disk) and ran the UI in a web-view process tree. The native app
 links the same `ortu-core` crate and draws with Rune: a 42 MB self-contained
 binary with four shared libraries (libc, libm, libgcc and the loader) and one
 process. For an app that lives in the tray all day, the gain is mostly idle
@@ -65,13 +62,13 @@ cost and startup time:
 | Application binary | 15 MB, plus the web-view runtime | 42 MB, toolkit included | — |
 
 Measured on 2026-12-09 on one x86-64 Linux machine (niri/Wayland, 2560×1600).
-Both builds are from this repository and read a fresh copy of the same 12 MB
-SQLite database. The Tauri build keeps the v2.2.4 SvelteKit front end unchanged
-(the native work only moved its backend into `ortu-core`). Memory is PSS summed over
+Both builds came from this repository and read a fresh copy of the same 12 MB
+SQLite database. The Tauri build is v2.2.4, with its backend already moved into
+`ortu-core`. Memory is PSS summed over
 the process tree (`/proc/*/smaps_rollup`), not RSS, so shared pages are counted
 once; the fresh-start tray-idle figures were re-sampled at 50 s, after transient
 image-loader processes had exited. CPU is from `/proc/*/stat` over 90 s; startup
-is the median of five runs. The Tauri app creates its popup window on demand, while Rune's
+is the median of five runs. The Tauri app created its popup window on demand, while Rune's
 launcher panel is created at startup, so its warm “open” figure is the median
 time the resident process takes to handle the request, not a new window.
 
@@ -81,16 +78,13 @@ those figures were not re-measured for the table above.
 
 **Why the move:** one process and no web view removes the browser engine from the
 trusted path (no WebKitGTK, no HTML/JS bridge), cuts idle memory and CPU by
-several times, and makes opening the popup effectively instant. The shared core
-keeps the database, encryption, capture and grouping rules identical in both
-builds, so they are written and tested once.
+several times, and makes opening the popup effectively instant.
 
 **What moved into `crates/ortu-core`:** the SQLite/FTS5 database, capture and
 auto-grouping rules, secret masking and AES-256-GCM sealing, secure groups,
-snippets, backup/restore and export, and the file helpers. Both the Tauri app
-and the native app use it, so the rules exist once and are tested once.
+snippets, backup/restore and export, and the file helpers, so the rules exist once and are tested once.
 
-**What the native app covers:**
+**What the app covers:**
 
 - Quick popup with the same shortcuts as before, including `Ctrl+C` to copy
   without pasting, regex search (`/pattern/`), `category:` filters, previews with
@@ -127,8 +121,7 @@ and the native app use it, so the rules exist once and are tested once.
 - Settings and a help page, tray icon with pause and capture, on Linux Wayland
   (niri), macOS and Windows.
 
-**Not ported yet:** the update notice, which waits for native release packages
-(it would otherwise compare against the Tauri releases).
+**Not ported:** the update notice from the Tauri app. To update, run the installer again.
 
 Build and run it with:
 
@@ -141,57 +134,6 @@ cargo build --release
 Command line: `--show` (popup), `--main`, `--settings`, `--paste-next`,
 `--copy-stack`. With Ortu closed, `--main`, `--settings` and `--show` start it;
 `--paste-next` and `--copy-stack` need it running.
-
-## Differences from upstream
-
-Based on upstream commit
-[`d613139`](https://github.com/abhijith-p-subash/ortu/commit/d613139).
-
-| Area | Upstream | This fork |
-| --- | --- | --- |
-| Wayland | No native support | Capture, and paste through `wtype` |
-| Pasting text on Linux | `Ctrl+V` | `Shift+Insert`, which also works in terminals; `Ctrl+V` selectable |
-| Opening the popup | Global shortcut | Also `ortu --popup`, for compositor keybindings |
-| Single instance on Windows | Disabled | Enabled |
-| Searching descriptions | Missed by fuzzy matching and type filters | Matched everywhere |
-| Popup navigation | Arrow keys | Also `Ctrl+J` / `Ctrl+K`, `PageUp` / `PageDown`, `Home` / `End` |
-| Long entries | Preview on mouse hover in the popup | Also a full preview of text and images, with zoom, with `Ctrl+L` or from the entry menu |
-| Right click on an entry | Opens the preview (popup) | Opens the entry menu with every action (native app); the preview stays on `Ctrl+L` |
-| Deleting a pinned or grouped entry | Immediate | Asks first |
-| History across reboots | Cleared by default | Kept by default |
-| Max items limit | Applied at startup, hourly and on change | Also on every capture |
-| Selecting an entry | Pastes it | Pastes it, or only copies it (setting) |
-| Confidential copies | Skipped on macOS | Skipped on macOS, Windows and Wayland |
-| Linux install | Packages | Also a `curl` installer; `libxdo` not needed |
-| Start at login | Always | Can be turned off in Settings, which removes the startup entry |
-| Accent color | Orange | Selectable |
-| Entries in your groups | Always in history | Can be hidden from history and its search |
-| Groups with spaces in their name | Showed nothing | Work |
-| Max items choices | Unlimited, 500, 1,000, 5,000 | Also 10,000 and a custom number |
-| Using a masked entry | Recorded again in clear | Not recorded, and flagged as confidential |
-| Secure groups | — | Encrypted, and never shown outside the group |
-| Sidebar counters | Newest 100 entries | Every entry |
-| Entries listed in a group | Newest 100 | Up to 1,000 |
-| Merging a backup | Entries with the same text collapse into one | Kept apart when their descriptions differ |
-| Windows shortcuts | Point at a file that does not exist | Open Ortu |
-| Windows theme and other preferences | Lost on every restart | Kept |
-| Sidebar filters | URLs, text, files | URLs, text, images, files |
-| Popup on Linux Wayland | Could render see-through | Opaque window |
-| Copying from the popup without pasting | Only with a setting | `Ctrl+C` |
-| Masked, deleted and edited text | Stays readable inside the database file | Removed from it |
-| Popup size | Fixed | Resizable and remembered; `Ctrl+0` restores it; a 100–200 % scale (native app) and opening centered |
-| Backups | Plain JSON | Optional password that encrypts the whole file, native app |
-| Saving an image | Image and entry saved separately | Saved together |
-| Idle CPU with an image copied | Re-read several times a second (macOS aside) | Read only when the clipboard changes |
-| Sidebar labels | Centred | Aligned with their icons |
-| Holding an arrow key | The main list lags behind | Follows, and on Linux stops on release |
-| Capture indicator | Pulses, using CPU even with the window hidden | Static |
-| Pasting from the popup on macOS | Waits a fixed 650 ms | Pastes once the previous app is back in front |
-| macOS download | Reported as damaged | Signed ad hoc; macOS still asks to allow it |
-| Coming from CopyQ | — | [Migration guide](docs/MIGRATING_FROM_COPYQ.md) |
-| Builds and updates | Upstream releases | This fork's releases, signed with its own key |
-
-Version by version details are in the [changelog](CHANGELOG.md).
 
 ## Features
 
@@ -207,16 +149,15 @@ Version by version details are in the [changelog](CHANGELOG.md).
 - ⌨️ **Customizable global shortcuts** — rebind the global hotkeys in Settings, with one-click restore-to-defaults.
 - 🎨 **Themes** — light, dark, or follow system.
 - 🧹 **Flexible history retention** — clear on reboot (default), keep forever, or age/count limits. Pinned & grouped items are always kept.
-- 💾 **Backup & restore** — JSON backup/restore, optionally protected with a password (native app), and plain-text export.
-- 🧾 **Entry menu** — every action of an entry in one menu: right click, `⋮`, `Ctrl+Enter` or `Shift+F10` (native app).
-- 🔄 **Update notices** — Ortu tells you when a new release lands, in both the main window and the popup, and links straight to the installer for your platform.
+- 💾 **Backup & restore** — JSON backup/restore, optionally protected with a password, and plain-text export.
+- 🧾 **Entry menu** — every action of an entry in one menu: right click, `⋮`, `Ctrl+Enter` or `Shift+F10`.
 - 🪶 **Lightweight & native** — no bundled browser; a single small binary per platform.
 
 See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## Screenshots
 
-> These screenshots show the previous Tauri interface and will be replaced.
+> These screenshots show the removed Tauri interface and will be replaced.
 
 **Main window** — full clipboard history with search, type filters (URLs, text, files) and groups.
 
@@ -244,7 +185,7 @@ See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## Install
 
-Linux x86_64 (and macOS Apple silicon, once its binary is published); run it again to update:
+Linux x86_64 and macOS Apple silicon; run it again to update:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.sh | sh
@@ -260,40 +201,14 @@ On Linux it installs `~/.local/bin/ortu` and lists any missing dependency. Detai
 
 Coming from CopyQ? See **[Migrating from CopyQ](docs/MIGRATING_FROM_COPYQ.md)**.
 
-### Legacy Tauri packages
+### macOS note
 
-The previous Tauri build is still available from the **[Releases page](https://github.com/rafaelameijeiras/ortu/releases/latest)**. The two notes below apply to these packages.
-
-| Platform | Artifacts |
-|----------|-----------|
-| macOS    | `.dmg`, `.app` |
-| Windows  | `.msi`, `.exe` (NSIS) |
-| Linux    | `.AppImage`, `.deb` |
-
-### macOS Gatekeeper note (unsigned builds)
-
-If macOS reports the app is "damaged", clear the quarantine attribute:
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/Ortu.app"
-codesign --force --deep --sign - "/Applications/Ortu.app"
-open "/Applications/Ortu.app"
-```
-
-This is expected for binaries that aren't notarized with an Apple Developer account. See [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md#distribution--signing).
-
-To paste into other apps, Ortu also needs Accessibility permission: **System
-Settings → Privacy & Security → Accessibility** → enable Ortu.
+`install.sh` clears the quarantine attribute and signs the binary ad hoc, so macOS may still ask you to allow it once. Pasting into other apps needs Accessibility permission: **System Settings → Privacy & Security → Accessibility** → enable Ortu.
 
 ### Windows SmartScreen note
 
 If Windows shows **"Windows protected your PC"**, click **More info** →
-**Run anyway**. Ortu is open source, so you can review every line before
-installing, and each release is published with a minisign signature you can
-verify yourself.
-
-Who is allowed to sign Ortu releases, and how to check a download yourself, is
-documented in the **[Code Signing Policy](docs/CODE_SIGNING_POLICY.md)**.
+**Run anyway**. The source is open, so you can read it or build it yourself.
 
 ## Keyboard shortcuts (defaults)
 
@@ -306,7 +221,7 @@ documented in the **[Code Signing Policy](docs/CODE_SIGNING_POLICY.md)**.
 | Pin / unpin | `⌘P` | `Ctrl+P` |
 | Add to group | `⌘C` | `Ctrl+C` |
 | Add selected item to stack | `⌘S` | `Ctrl+S` |
-| Open the entry menu (native app) | `⌘↵` | `Ctrl+Enter`, `Shift+F10` |
+| Open the entry menu | `⌘↵` | `Ctrl+Enter`, `Shift+F10` |
 
 Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCUTS.md](docs/SHORTCUTS.md)**.
 
@@ -314,30 +229,24 @@ Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCU
 
 | Command | Effect |
 |---------|--------|
-| `ortu` | Show the main window |
+| `ortu` | Start Ortu, or show the popup if it is already running |
 | `ortu --popup` | Open or close the quick popup (starts Ortu if needed) |
-| `ortu --paste-next` / `ortu --copy-stack` | Paste the next item of the stack / copy the selection to it (native app) |
-| `ortu --main` / `ortu --settings` | Open the main window / the settings (native app) |
-| `ortu --hidden` | Start in the tray with no window, as the login entry does (native app) |
+| `ortu --paste-next` / `ortu --copy-stack` | Paste the next item of the stack / copy the selection to it |
+| `ortu --main` / `ortu --settings` | Open the main window / the settings |
+| `ortu --hidden` | Start in the tray with no window, as the login entry does |
 
 The popup can be resized and reopens at that size; `Ctrl+0` (`⌘0`) restores the default. On niri it needs the window rule below to stay floating.
 
-Wayland compositors do not let apps register global shortcuts, so bind the command in the compositor. For [niri](https://github.com/YaLTeR/niri), add this to your `config.kdl`. The native app's three windows (popup, main window, settings) each have their own app id, and a niri config reloads on save, so the rule applies to windows opened afterwards:
+Wayland compositors do not let apps register global shortcuts, so bind the command in the compositor. For [niri](https://github.com/YaLTeR/niri), add this to your `config.kdl`. The three windows (popup, main window, settings) each have their own app id, and a niri config reloads on save, so the rule applies to windows opened afterwards:
 
 ```kdl
 binds {
     Alt+V { spawn "ortu" "--popup"; }
 }
 
-// Native app: the popup, the main window and the settings float, so editing is comfortable.
+// The popup, the main window and the settings float, so editing is comfortable.
 window-rule {
     match app-id="^ortu-rune-(popup|main|settings)$"
-    open-floating true
-}
-
-// Legacy Tauri build only.
-window-rule {
-    match app-id="^ortu$" title="^Ortu Quick Access$"
     open-floating true
 }
 ```
@@ -346,40 +255,16 @@ Pressing the popup's shortcut again while it is open closes it.
 
 ## Build from source
 
-The native app needs only a stable [Rust toolchain](https://www.rust-lang.org/tools/install):
+You need a stable [Rust toolchain](https://www.rust-lang.org/tools/install) and nothing else to build:
 
 ```sh
 git clone https://github.com/rafaelameijeiras/ortu.git
 cd ortu/experiments/rune-popup
 cargo build --release   # produces target/release/ortu
+cargo test
 ```
 
-The rest of this section is for the legacy Tauri build.
-
-### Prerequisites
-
-- [Rust toolchain](https://www.rust-lang.org/tools/install) (stable)
-- [Node.js](https://nodejs.org/) (LTS)
-- Platform dependencies:
-  - **macOS:** Xcode Command Line Tools
-  - **Windows:** WebView2 Runtime + MSVC build tools
-  - **Linux:** `libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`
-  - **Linux on Wayland (runtime):** `wtype`, used to send the paste and copy shortcuts. On Linux, text is pasted with `Shift+Insert` and written to the primary selection too, so it also works in terminals
-
-### Run in development
-
-```bash
-git clone https://github.com/rafaelameijeiras/ortu.git
-cd ortu
-npm install
-npm run tauri dev
-```
-
-### Production build
-
-```bash
-npm run tauri build
-```
+**Linux on Wayland (runtime):** `wtype`, used to send the paste and copy shortcuts. On Linux, text is pasted with `Shift+Insert` and written to the primary selection too, so it also works in terminals.
 
 More detail in **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md)**.
 
@@ -394,26 +279,18 @@ More detail in **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[docs/BUILD_
 | [Shortcuts](docs/SHORTCUTS.md) | All keyboard shortcuts |
 | [Development](docs/DEVELOPMENT.md) | Local dev & project layout |
 | [Build & Release](docs/BUILD_AND_RELEASE.md) | Building & publishing |
-| [Privacy & Security](docs/PRIVACY_AND_SECURITY.md) | Data, encryption, signing |
-| [Code Signing Policy](docs/CODE_SIGNING_POLICY.md) | Who signs releases, and how to verify |
+| [Privacy & Security](docs/PRIVACY_AND_SECURITY.md) | Data and encryption |
 | [FAQ](docs/FAQ.md) | Common questions |
 | [Roadmap](docs/ROADMAP.md) | What's planned |
 
 ## Tech stack
 
 - **App:** Rust + [Rune](https://github.com/anomalyco/rune), on the shared `ortu-core` crate
-- **Legacy build:** SvelteKit (SPA) + Tailwind CSS on Tauri v2
 - **Storage:** SQLite (WAL) via `rusqlite`, with a content-addressed blob store for images
 
 ## Versioning
 
-Update the version across `package.json`, `tauri.conf.json`, and `Cargo.toml`:
-
-```bash
-npm run version-up <new_version>   # e.g. npm run version-up 2.0.1
-```
-
-Ortu follows [Semantic Versioning](https://semver.org). Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+The version lives in `experiments/rune-popup/Cargo.toml`. Ortu follows [Semantic Versioning](https://semver.org). Notable changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
@@ -421,19 +298,9 @@ Contributions are welcome! Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** an
 
 ## Links
 
-- 📦 Releases (this fork): <https://github.com/rafaelameijeiras/ortu/releases>
-- 🐙 Source (this fork): <https://github.com/rafaelameijeiras/ortu>
-- ⬆️ Original project: <https://github.com/abhijith-p-subash/ortu>
-- 🌐 Original website: <https://ortu.abhijithpsubash.com/>
-
-## Support
-
-Ortu is free and open source. If it saves you time, you can support the original author:
-
-<a href="https://buymeacoffee.com/abhijithpsubash" target="_blank">
-  <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-abhijithpsubash-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
-</a>
+- 📦 Releases: <https://github.com/rafaelameijeiras/ortu/releases>
+- 🐙 Source: <https://github.com/rafaelameijeiras/ortu>
 
 ## License
 
-[MIT](LICENSE) © 2025–2026 Abhijith P Subash
+[MIT](LICENSE). Original work © 2025–2026 Abhijith P Subash.

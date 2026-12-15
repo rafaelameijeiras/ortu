@@ -27,8 +27,7 @@ irm https://raw.githubusercontent.com/rafaelameijeiras/ortu/main/install.ps1 | i
 Installs `%LOCALAPPDATA%\Programs\Ortu\ortu.exe`, a Start menu entry (opens the
 main window) and a start-at-login entry (`--hidden`; set `ORTU_NO_AUTOSTART=1`
 first to skip it). Run it again to update; a running copy is stopped and
-restarted. The data folder is `%APPDATA%\com.ortu.clipboard`, the one the Tauri
-build uses. Default shortcuts: `Alt+V` popup, `Alt+Shift+V` paste next,
+restarted. The data folder is `%APPDATA%\com.ortu.clipboard`. Default shortcuts: `Alt+V` popup, `Alt+Shift+V` paste next,
 `Ctrl+Shift+C` copy to the stack. Windows SmartScreen may warn: the file is not
 signed.
 
@@ -46,7 +45,7 @@ pasting. On macOS, Xcode Command Line Tools.
 
 ## 2. Back up the current install
 
-The database is shared with the Tauri build, so no migration is needed.
+An Ortu that is already installed keeps its database in the same data folder, so no migration is needed.
 
 - Linux data directory: `~/.local/share/com.ortu.clipboard`
 - macOS data directory: `~/Library/Application Support/com.ortu.clipboard`

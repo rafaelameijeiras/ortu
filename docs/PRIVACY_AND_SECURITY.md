@@ -72,18 +72,12 @@ you explicitly export it.
   System Settings → Privacy & Security → Accessibility. Ortu prompts and links
   you there when needed.
 
-## Distribution & signing
+## Distribution
 
-- Release artifacts are built in CI and **published with minisign signatures**
-  you can verify against the public key embedded in `tauri.conf.json`, so a
-  tampered download is detectable. The update check reads the same signed
-  manifest; Ortu never installs anything on its own.
-- macOS builds without Apple notarization will trigger Gatekeeper warnings; see
-  the README for the quarantine workaround and
-  [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md#macos-signing--notarization-optional-but-recommended).
-- Who may produce a signed release, how signing keys are held, and how to verify
-  a download are documented in the
-  [Code Signing Policy](CODE_SIGNING_POLICY.md).
+- Binaries are built in CI and published on GitHub Releases. They are **not signed**: Windows
+  SmartScreen may warn, and on macOS the installer signs the binary ad hoc and clears the
+  quarantine attribute.
+- Ortu never installs anything on its own and does not check for updates.
 
 ## Reporting a vulnerability
 

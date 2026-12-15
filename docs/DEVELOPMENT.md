@@ -1,97 +1,55 @@
 # Development
 
-How to set up Ortu locally and work on it.
+How to build Ortu and work on it.
 
 ## Prerequisites
 
-- **Rust** (stable) — <https://www.rust-lang.org/tools/install>
-- **Node.js** (LTS) — <https://nodejs.org/>
-- Platform build dependencies:
+- A stable [Rust toolchain](https://www.rust-lang.org/tools/install). Nothing else is needed to build.
+- Linux on Wayland, at runtime: `wtype`, which sends the paste and copy shortcuts.
 
-| OS | Dependencies |
-|----|--------------|
-| macOS | Xcode Command Line Tools (`xcode-select --install`) |
-| Windows | WebView2 Runtime + Microsoft C++ Build Tools (MSVC) |
-| Linux | `libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` |
-
-## Getting started
+## Get the code and build
 
 ```bash
-git clone https://github.com/abhijith-p-subash/ortu.git
-cd ortu
-npm install
-npm run tauri dev      # launches the app with hot-reload frontend
+git clone https://github.com/rafaelameijeiras/ortu.git
+cd ortu/experiments/rune-popup
+cargo build --release     # target/release/ortu
 ```
 
-The first run compiles the Rust core, which can take a few minutes; subsequent
-runs are fast.
+Run it with `./target/release/ortu`. Pass a directory to use another data folder, which
+keeps your real history out of the way:
 
-## Common commands
+```bash
+./target/release/ortu /tmp/ortu-dev
+```
 
-| Command | What it does |
-|---------|--------------|
-| `npm run tauri dev` | Run the full desktop app in dev mode |
-| `npm run dev` | Run the frontend only (Vite) — limited without the Tauri backend |
-| `npm run check` | Type-check the Svelte/TS frontend |
-| `npm run tauri build` | Build production installers |
-| `npm run version-up <x.y.z>` | Bump version across package.json / tauri.conf.json / Cargo.toml |
-| `cargo check` (in `src-tauri/`) | Type-check the Rust backend |
-| `cargo fmt` / `cargo clippy` (in `src-tauri/`) | Format / lint Rust |
-
-## Project structure
+## Project layout
 
 ```
-ortu/
-├── src/                      # SvelteKit frontend
-│   ├── routes/               # Windows: main (/), popup, settings
-│   ├── lib/                  # Shared TS modules & components
-│   ├── app.css               # Tailwind entry + theme tokens
-│   └── app.html
-├── src-tauri/                # Rust backend (Tauri)
-│   ├── src/
-│   │   ├── lib.rs            # App setup (windows, tray, shortcuts, updater)
-│   │   ├── commands.rs       # IPC command handlers
-│   │   ├── clipboard.rs      # Capture listener + classifier
-│   │   ├── db.rs             # SQLite schema/queries/FTS/retention
-│   │   ├── crypto.rs         # Sensitive-item encryption
-│   │   └── main.rs           # Binary entry
-│   ├── tauri.conf.json       # App/bundle/updater config
-│   └── Cargo.toml
-├── docs/                     # Documentation (this folder)
-├── static/                   # Static assets (logo, etc.)
-└── update-version.mjs        # Version bump script
+crates/ortu-core/        the shared core: database, capture, encryption
+experiments/rune-popup/  the app (the `ortu` binary)
+assets/                  logo and icons the app and the installer use
+docs/                    these guides
+scripts/                 helper scripts (CopyQ export, backup opener)
+install.sh, install.ps1  installers for Linux and macOS, and Windows
 ```
+
+See [Architecture](ARCHITECTURE.md) for what each part does.
+
+## Tests
+
+```bash
+cd crates/ortu-core && cargo test
+cd experiments/rune-popup && cargo test
+```
+
+The app's tests run the real windows without a display, and use a database of their own
+in a temporary folder. They never press a key that copies or pastes, so they do not touch
+your clipboard.
 
 ## Conventions
 
-- **Match the surrounding style.** Keep comment density, naming, and idioms
-  consistent with nearby code.
-- **Frontend:** Svelte 5 runes (`$state`, `$derived`, `$effect`), Tailwind
-  utility classes, theme tokens (`bg-surface`, `text-fg`, `border-overlay/…`)
-  rather than hard-coded colors so light/dark both work.
-- **Shortcuts:** add/change keys via `src/lib/shortcuts.ts` (single source of
-  truth) so the UI, Help dialog, and hints stay in sync.
-- **Notifications:** use the shared `showToast()` from `src/lib/toast.ts` and the
-  `<Toaster />` component — don't roll bespoke toasts.
-- **Backend:** keep DB migrations idempotent (`CREATE TABLE IF NOT EXISTS`,
-  guarded `ALTER TABLE … ADD COLUMN`). New settings go through `app_meta`.
-
-## Before opening a PR
-
-Run both checks and make sure they're clean:
-
-```bash
-npm run check
-cd src-tauri && cargo check
-```
-
-Then see [../CONTRIBUTING.md](../CONTRIBUTING.md) for the PR workflow.
-
-## Debugging
-
-- **Startup/panic traces:** the app writes diagnostics to a temp log directory
-  (`<temp>/ortu/startup.log` and `panic.log`) — handy for launch issues.
-- **Frontend devtools:** available in dev builds via the WebView's inspector.
-- **Database:** open `ortu.db` (see paths in
-  [CONFIGURATION.md](CONFIGURATION.md#storage-locations)) with any SQLite browser.
-  Prefer read-only while the app is running.
+- Rust: `cargo fmt` and `cargo clippy` before a commit.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org).
+- A change that adds or changes a command, option or message updates the help text
+  (`help.rs`) and the docs.
+- Behavior changes come with a test that fails without them.

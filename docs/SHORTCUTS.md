@@ -26,8 +26,8 @@ app. Together they let you collect several things and paste them in sequence.
 3. If the combo is already taken by the OS or another app, the change is
    rejected and the previous binding is restored.
 
-Bindings are validated as Tauri accelerator strings (e.g.
-`CommandOrControl+Shift+C`) and stored in `app_meta`.
+Bindings are accelerator strings (e.g.
+`CommandOrControl+Shift+C`) stored in `app_meta`.
 
 ## In-app shortcuts (main window)
 

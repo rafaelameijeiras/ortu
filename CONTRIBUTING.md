@@ -22,10 +22,9 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for prerequisites and the full
 project layout. The short version:
 
 ```bash
-git clone https://github.com/abhijith-p-subash/ortu.git
-cd ortu
-npm install
-npm run tauri dev
+git clone https://github.com/rafaelameijeiras/ortu.git
+cd ortu/experiments/rune-popup
+cargo run
 ```
 
 ## Branch & PR workflow
@@ -45,29 +44,22 @@ Keep PRs scoped — several small PRs are easier to review than one large one.
 
 ## Required checks
 
-Before pushing, make sure both pass cleanly:
+Before pushing, make sure the tests pass:
 
 ```bash
-npm run check                 # frontend type-check (0 errors/0 warnings)
-cd src-tauri && cargo check   # backend compiles
+cd crates/ortu-core && cargo test
+cd experiments/rune-popup && cargo test
 ```
 
-If you touched Rust, also run:
-
-```bash
-cd src-tauri && cargo fmt && cargo clippy
-```
+If you touched Rust, also run `cargo fmt` and `cargo clippy`.
 
 ## Coding guidelines
 
 - **Match existing style** — comment density, naming, and idioms should look like
   the surrounding code.
-- **Frontend:** Svelte 5 runes; Tailwind utilities using theme tokens
-  (`bg-surface`, `text-fg`, `border-overlay/…`) so light & dark both work. Don't
-  hard-code colors.
-- **Shortcuts:** change them via `src/lib/shortcuts.ts` (single source of truth).
-- **Notifications:** use the shared `showToast()` / `<Toaster />`.
-- **Backend:** keep DB migrations idempotent; new settings go through `app_meta`.
+- **Tests:** a behavior change comes with a test that fails without it.
+- **Help and docs:** a new or changed command, option or message updates the in-app help (`help.rs`) and `docs/`.
+- **Core:** keep DB migrations idempotent; new settings go through `app_meta`.
 - **Cross-platform:** changes must build and behave on macOS, Windows, and Linux.
   Guard platform-specific code with `#[cfg(...)]` and note any path you couldn't
   test on other OSes.
@@ -86,7 +78,7 @@ docs: clarify retention modes
 ## Versioning & changelog
 
 - Ortu follows [Semantic Versioning](https://semver.org).
-- Maintainers bump versions with `npm run version-up <x.y.z>`.
+- Maintainers bump the version in `experiments/rune-popup/Cargo.toml`; see [docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md).
 - Note user-facing changes in [CHANGELOG.md](CHANGELOG.md) (Unreleased section).
 
 ## Reporting security issues

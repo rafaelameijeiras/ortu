@@ -1,6 +1,6 @@
-# Native app: changes in this fork
+# Native app notes
 
-What the native app (`experiments/rune-popup`) does here that the original repository's `main` did not. The Tauri app (`src-tauri`) is untouched.
+Details of the app (`experiments/rune-popup`) beyond the basics, with where each one lives in the code.
 
 ## What changed
 
@@ -14,7 +14,7 @@ What the native app (`experiments/rune-popup`) does here that the original repos
 
 ### Configurable global shortcuts
 - Settings → **Global shortcuts**: click one, type the new keys. `Esc` cancels; a key already used by another action, or taken by another application, is refused and the previous one is kept.
-- Uses the same `app_meta` keys as the Tauri app (`shortcut_open_popup`, `shortcut_paste_stack`, `shortcut_copy_stack`), so both apps read the same choice. Defaults: `Alt+V`, `Alt+Shift+V`, `Ctrl+Shift+C` (macOS: `Cmd+Ctrl+V` / `B` / `C`).
+- Stored in `app_meta` as `shortcut_open_popup`, `shortcut_paste_stack` and `shortcut_copy_stack`. Defaults: `Alt+V`, `Alt+Shift+V`, `Ctrl+Shift+C` (macOS: `Cmd+Ctrl+V` / `B` / `C`).
 - The shortcuts are bound again 0.8 s after start-up (the first binding can happen too early).
 - Hidden on Linux, where the compositor binds the keys and runs `ortu --show`.
 - Code: `prefs.rs` (`HOTKEYS`), `settings.rs`, `Popup::register_hotkeys` in `main.rs`.
@@ -23,7 +23,6 @@ What the native app (`experiments/rune-popup`) does here that the original repos
 - The **Export Data** dialog has an optional **Password** (asked twice). With one, the whole backup file is encrypted with a key derived from it (Argon2id) and AES-256-GCM; without one the file is the plain JSON it always was.
 - **Import Data** detects a protected file by itself. Its **Password** field is only needed for those; a missing or wrong password changes nothing and says so. Old plain backups import as before.
 - Works on another machine with the password alone: sealed entries are opened inside the encrypted file and sealed again with the destination's key. A backup without a password keeps them sealed with the local key, so it needs that key on the other machine.
-- The Tauri app does not change and cannot open a protected file.
 - Code: `crates/ortu-core/src/crypto.rs` (`seal_backup`, `open_backup`), `db.rs` (`backup_to_file_with`, `restore_from_file_with`), `src/transfer.rs`, `main_window.rs`. Format and limits: [Configuration](CONFIGURATION.md#password-protected-backups).
 
 ### Popup position and size
