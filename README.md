@@ -31,6 +31,8 @@ Ortu remembers what you copy so you can paste it again later — instantly, from
 It captures **text, images, and files**, auto-organizes clips into groups, masks detected secrets, and ships a power-user **paste stack** for pasting several items in sequence across apps.
 
 > Local-first by design: no account, no telemetry, no cloud sync. Your clipboard stays on your device.
+>
+> Configure it from the interface or from a plain `config.toml` in your dotfiles; `ortu --default-conf` prints a commented example.
 
 ## Why native
 
@@ -151,6 +153,7 @@ Command line: `--show` (popup), `--main`, `--settings`, `--paste-next`,
 - 🧹 **Flexible history retention** — clear on reboot (default), keep forever, or age/count limits. Pinned & grouped items are always kept.
 - 💾 **Backup & restore** — JSON backup/restore, optionally protected with a password, and plain-text export.
 - 🧾 **Entry menu** — every action of an entry in one menu: right click, `⋮`, `Ctrl+Enter` or `Shift+F10`.
+- 🧩 **Dotfiles friendly** — configure everything from the Settings window, or from a single `config.toml` you can keep in your dotfiles. The file wins over Settings, which shows what it fixes; it also rebinds every key. See [Configuration](docs/CONFIGURATION.md#config-file-native-app).
 - 🪶 **Lightweight & native** — no bundled browser; a single small binary per platform.
 
 See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
