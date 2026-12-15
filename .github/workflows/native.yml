@@ -1,7 +1,7 @@
 name: "native build"
 
 # Builds the app, on pushes to main that touch it or by hand. The files go to the rolling `native`
-# release, which install.sh downloads from; on a manual run, clear `release_tag`
+# release on push; on a manual run, clear `release_tag`
 # to keep them only as workflow artifacts.
 on:
   push:
@@ -85,5 +85,14 @@ jobs:
       - name: attach to the release
         run: |
           ls -l dist
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --title "Native build (rolling)" --notes "Latest native build, replaced on every run. Installed by install.sh."
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$TAG" = native ]; then
+              title='Native build (rolling)'
+              notes='Rolling build. Install with ORTU_VERSION=native.'
+            else
+              title="Ortu $TAG"
+              notes="Native binaries for Ortu $TAG. Install with ORTU_VERSION=$TAG."
+            fi
+            gh release create "$TAG" --prerelease --title "$title" --notes "$notes"
+          fi
           gh release upload "$TAG" dist/* --clobber
