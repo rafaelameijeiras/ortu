@@ -1458,7 +1458,10 @@ fn main() {
         });
     }
 
-    rune::run_windows(move |_| {
+    // The launcher plist doesn't cover direct CLI or login launches. Set the policy
+    // on the process, not just the popup, so opening another window keeps the Dock clear.
+    let launch = rune::RunOptions { accessory: cfg!(target_os = "macos") };
+    rune::run_windows_with(launch, move |_| {
         let setup: fn(&mut Popup, Waker) = |s, waker| {
             s.cache = Some(ImageCache::new(waker));
             s.refresh();
