@@ -96,6 +96,7 @@ struct Popup {
     paused: Arc<AtomicBool>,
     tray: Option<Tray>,
     query: TextEdit,
+    paste_hint: Option<&'static str>,
     /// The open group.
     group: Option<String>,
     /// The chosen type filter.
@@ -333,6 +334,7 @@ impl Popup {
 
     /// Resets the popup, as each opening of it does.
     fn refresh(&mut self) {
+        self.paste_hint = None;
         self.query.clear();
         self.query.focused = true;
         self.group = None;
@@ -670,9 +672,13 @@ impl Popup {
         tx.scroll_to_y("list", 0.0);
     }
 
-    fn copy(&self, id: i64) -> bool {
+    fn copy(&mut self, id: i64) -> bool {
         let key = || crypto::get_or_create_key(&self.data_dir);
-        paste::copy_item(&self.db, id, key).inspect_err(|e| eprintln!("cannot copy the entry: {e}")).is_ok()
+        if paste::copy_item(&self.db, id, key).is_err() {
+            self.paste_hint = Some("Copy failed. Select another entry or try again.");
+            return false;
+        }
+        true
     }
 
     /// Copies the entry, closes the popup and, unless turned off, pastes it.
@@ -751,6 +757,10 @@ impl Popup {
 
     fn open(&mut self, tx: &mut Tx) {
         self.restart(tx);
+        #[cfg(target_os = "macos")]
+        {
+            self.paste_hint = paste_hint(prefs::PASTE_ON_SELECT.on(&self.db), paste::accessibility_trusted());
+        }
         self.shown = true;
         self.me.open();
         // Only a new scale resizes it: the window keeps the size it was left at.
@@ -782,10 +792,20 @@ fn os_mods() -> Mods {
     Mods::default()
 }
 
+#[cfg(any(target_os = "macos", test))]
+fn paste_hint(enabled: bool, allowed: bool) -> Option<&'static str> {
+    match (enabled, allowed) {
+        (false, _) => Some("Copy only · Enable Paste automatically in Ortu Settings"),
+        (true, false) => Some("Copy only · Allow Ortu in Privacy & Security → Accessibility"),
+        (true, true) => None,
+    }
+}
+
 /// Whether keystrokes may be sent to other applications; says how to allow it when not.
 fn may_send_keys() -> bool {
     #[cfg(target_os = "macos")]
     if !paste::accessibility_trusted() {
+        paste::request_paste_access();
         eprintln!("not allowed to send keys: allow this program in System Settings -> Privacy & Security -> Accessibility");
         return false;
     }
@@ -928,6 +948,10 @@ fn list_row(s: &Popup, n: usize) -> El {
 /// The entry count on the left and the keys on the right.
 fn footer(s: &Popup) -> El {
     let p = s.palette();
+    if let Some(hint) = s.paste_hint {
+        return row().h(FOOTER).w_full().px(12.0).center_y()
+            .child(text(hint).key("paste-hint").font(small(11.0, 500.0)).color(p.danger).truncate());
+    }
     let command = if cfg!(target_os = "macos") { "\u{2318}" } else { "ctrl+" };
     let count = match s.list.entries.len() {
         1 => "1 entry".to_owned(),
@@ -1347,6 +1371,7 @@ fn popup_app(data_dir: PathBuf, db: Arc<ClipboardDB>, setup: Option<fn(&mut Popu
             thumbs: Vec::new(),
             cache: None,
             query: TextEdit::new(""),
+            paste_hint: None,
             group: None,
             kind: None,
             appearance: Appearance::default(),
@@ -2216,6 +2241,22 @@ mod tests {
         assert!(rt.state.main.is_none());
         ctrl(&mut rt, '.');
         assert!(rt.state.main.as_ref().is_some_and(|w| !w.is_closed()));
+        finish(dir, db, rt);
+    }
+
+    #[test]
+    fn popup_distinguishes_copy_only_from_missing_access_and_failed_copy() {
+        assert_eq!(paste_hint(true, true), None);
+        assert!(paste_hint(false, false).unwrap().contains("Paste automatically"));
+        assert_eq!(paste_hint(false, true), paste_hint(false, false));
+        let (dir, db, mut rt) = start("paste-hint", |_| {});
+        rt.update(|s, _| s.paste_hint = paste_hint(true, false));
+        settle(&mut rt);
+        assert!(texts(&rt).iter().any(|t| t.contains("Accessibility")));
+        // A missing entry fails before any clipboard operation.
+        rt.update(|s, _| assert!(!s.copy(-1)));
+        settle(&mut rt);
+        assert!(texts(&rt).iter().any(|t| t.contains("Copy failed")));
         finish(dir, db, rt);
     }
 

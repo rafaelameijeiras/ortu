@@ -144,11 +144,25 @@ pub fn transformed_item(
 /// Whether macOS lets this process send keystrokes to other applications.
 #[cfg(target_os = "macos")]
 pub fn accessibility_trusted() -> bool {
-    #[link(name = "ApplicationServices", kind = "framework")]
+    #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
-        fn AXIsProcessTrusted() -> bool;
+        fn CGPreflightPostEventAccess() -> bool;
     }
-    unsafe { AXIsProcessTrusted() }
+    unsafe { CGPreflightPostEventAccess() }
+}
+
+/// Only request access after a user action, never on launch or while drawing.
+/// The caller skips this paste: the prompt may have changed the focused app.
+#[cfg(target_os = "macos")]
+pub fn request_paste_access() {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGRequestPostEventAccess() -> bool;
+    }
+    static REQUEST: std::sync::Once = std::sync::Once::new();
+    REQUEST.call_once(|| unsafe {
+        CGRequestPostEventAccess();
+    });
 }
 
 /// Gives the keyboard back to the application used before this one. Must run on
@@ -305,7 +319,54 @@ fn linux_paste_chord(text_in_primary: bool, setting: Option<&str>) -> (&'static 
     }
 }
 
+// Construct both events before posting either. Carry Command on V itself rather
+// than relying on a separate modifier press and the opener's physical modifiers.
+#[cfg(target_os = "macos")]
+fn mac_paste_events() -> Result<[core_graphics::event::CGEvent; 2], String> {
+    use core_graphics::event::{CGEvent, CGEventFlags};
+    use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+
+    let source = CGEventSource::new(CGEventSourceStateID::Private)
+        .map_err(|_| "Cannot create paste event source")?;
+    let event = |down| {
+        // kVK_ANSI_V. Avoid keyboard layout lookups on a background thread.
+        let key = CGEvent::new_keyboard_event(source.clone(), 9, down)
+            .map_err(|_| "Cannot create paste event")?;
+        key.set_flags(CGEventFlags::CGEventFlagCommand);
+        Ok::<_, String>(key)
+    };
+    Ok([event(true)?, event(false)?])
+}
+
+#[cfg(target_os = "macos")]
+pub fn send_paste_shortcut(_: &ClipboardDB) -> Result<(), String> {
+    use core_graphics::event::CGEventTapLocation;
+
+    if !accessibility_trusted() {
+        return Err("Allow Ortu in Accessibility settings".into());
+    }
+    for event in mac_paste_events()? {
+        event.post(CGEventTapLocation::HID);
+    }
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn mac_paste_uses_only_command_on_both_v_events_without_posting() {
+    use core_graphics::event::{CGEventFlags, CGEventType, EventField};
+
+    let [down, up] = mac_paste_events().unwrap();
+    assert!(matches!(down.get_type(), CGEventType::KeyDown));
+    assert!(matches!(up.get_type(), CGEventType::KeyUp));
+    for event in [down, up] {
+        assert_eq!(event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE), 9);
+        assert_eq!(event.get_flags(), CGEventFlags::CGEventFlagCommand);
+    }
+}
+
 /// Sends the paste keystroke to the focused window.
+#[cfg(not(target_os = "macos"))]
 #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn send_paste_shortcut(db: &ClipboardDB) -> Result<(), String> {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
@@ -329,15 +390,6 @@ pub fn send_paste_shortcut(db: &ClipboardDB) -> Result<(), String> {
 
     release_held_modifiers(&mut enigo);
     std::thread::sleep(std::time::Duration::from_millis(40));
-
-    #[cfg(target_os = "macos")]
-    {
-        let _ = enigo.key(Key::Meta, Direction::Press);
-        // Use the fixed macOS virtual keycode for "V" to avoid layout lookup
-        // on a Tokio worker thread, which can trap in release builds.
-        let _ = enigo.key(Key::Other(9), Direction::Click);
-        let _ = enigo.key(Key::Meta, Direction::Release);
-    }
 
     #[cfg(target_os = "windows")]
     {

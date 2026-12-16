@@ -109,7 +109,17 @@ the main window and the settings tile like any other window. Running
 `ortu --popup` while the popup is open closes it.
 
 macOS registers `Cmd+Ctrl+V` (popup), `Cmd+Ctrl+B` (paste next) and `Cmd+Ctrl+C`
-(copy to stack) itself, and asks for Accessibility permission on first paste.
+(copy to stack) itself. If auto-paste is enabled but Ortu cannot send keys,
+the popup shows **Copy only**. Selecting an entry still copies it. On the first
+blocked paste, Ortu requests permission without replaying the paste into the
+permission dialog.
+
+If manual Cmd+V works after an update but auto-paste does not, check **Settings →
+Popup → Paste automatically** in Ortu. In macOS **System Settings → Privacy &
+Security → Accessibility**, check Ortu. If the popup still reports missing access,
+remove the old entry and add the current executable again (Cmd+Shift+G in the
+file chooser, then `~/.local/bin/ortu` for the default install). Restart Ortu and
+test with non-sensitive text in a blank document.
 
 ## 5. Start at login (Linux)
 

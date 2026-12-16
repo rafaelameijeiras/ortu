@@ -2589,6 +2589,7 @@ dependencies = [
  "chrono",
  "clipboard-win",
  "cocoa",
+ "core-graphics",
  "enigo",
  "getrandom 0.2.17",
  "image",
