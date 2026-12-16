@@ -29,6 +29,64 @@ fn legacy_profile() -> TempDir {
     dir
 }
 
+fn misdirected_memberships() -> TempDir {
+    let dir = legacy_profile();
+    let conn = Connection::open(dir.path().join("ortu.db")).unwrap();
+    conn.execute_batch(
+        "PRAGMA foreign_keys = OFF;
+         DROP TABLE item_groups;
+         CREATE TABLE item_groups (
+            item_id INTEGER NOT NULL REFERENCES clipboard_items(id),
+            group_id INTEGER NOT NULL REFERENCES groups(id),
+            PRIMARY KEY (item_id, group_id)
+         );
+         INSERT INTO item_groups VALUES (17, 9), (31, 9), (999, 9), (17, 999);",
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn repairing_legacy_foreign_key_preserves_valid_memberships() {
+    let dir = misdirected_memberships();
+    for _ in 0..2 {
+        let db = ClipboardDB::open(Some(dir.path())).unwrap();
+        let items = db.get_history(None).unwrap();
+        let groups = |id| &items.iter().find(|i| i.id == id).unwrap().groups;
+        assert_eq!(groups(31).as_slice(), ["Work"]);
+        assert!(groups(17).iter().any(|g| g == "Work"));
+        assert!(groups(17).iter().any(|g| g == "Archive"));
+        let conn = db.conn.lock().unwrap();
+        assert!(!conn
+            .prepare("PRAGMA foreign_key_check")
+            .unwrap()
+            .exists([])
+            .unwrap());
+    }
+}
+
+#[test]
+fn failed_membership_repair_leaves_the_original_table_intact() {
+    let dir = misdirected_memberships();
+    let path = dir.path().join("ortu.db");
+    // Force the copy to fail after the original table has been renamed.
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "PRAGMA foreign_keys = OFF;
+         ALTER TABLE item_groups RENAME COLUMN group_id TO old_group_id;",
+    )
+    .unwrap();
+    drop(conn);
+    assert!(ClipboardDB::open(Some(dir.path())).is_err());
+    let conn = Connection::open(path).unwrap();
+    let rows: i64 = conn
+        .query_row("SELECT count(old_group_id) FROM item_groups", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(rows, 4);
+}
+
 #[test]
 fn legacy_schema_upgrade_preserves_history_and_groups() {
     let dir = legacy_profile();

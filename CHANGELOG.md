@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Preserve valid group memberships when repairing an older database whose group
+  links point to the wrong table. The repair rolls back if copying the links fails.
+
 ## [2.7.0-beta.1] - 2026-12-16
 
 ### Changed

@@ -5,9 +5,43 @@ use super::ClipboardDB;
 use rusqlite::{Connection, Result};
 use std::sync::Mutex;
 
+const CREATE_MEMBERSHIPS: &str = "CREATE TABLE IF NOT EXISTS item_groups (
+            item_id INTEGER NOT NULL,
+            group_id INTEGER NOT NULL,
+            PRIMARY KEY (item_id, group_id),
+            FOREIGN KEY(item_id) REFERENCES history(id) ON DELETE CASCADE,
+            FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
+        )";
+
+fn prepare_memberships(conn: &mut Connection) -> Result<()> {
+    let needs_repair = conn
+        .prepare(
+            "SELECT 1 FROM pragma_foreign_key_list('item_groups')
+             WHERE \"from\" = 'item_id' AND \"table\" = 'clipboard_items'",
+        )?
+        .exists([])?;
+    if !needs_repair {
+        return conn.execute_batch(CREATE_MEMBERSHIPS);
+    }
+
+    // A category cannot reconstruct additional memberships. Keep every pair
+    // whose endpoints exist and roll back the rename if rebuilding fails.
+    let tx = conn.transaction()?;
+    tx.execute_batch("ALTER TABLE item_groups RENAME TO legacy_item_groups")?;
+    tx.execute_batch(CREATE_MEMBERSHIPS)?;
+    tx.execute_batch(
+        "INSERT INTO item_groups (item_id, group_id)
+         SELECT DISTINCT old.item_id, old.group_id FROM legacy_item_groups old
+         JOIN history h ON h.id = old.item_id
+         JOIN groups g ON g.id = old.group_id;
+         DROP TABLE legacy_item_groups;",
+    )?;
+    tx.commit()
+}
+
 impl ClipboardDB {
     /// Prepares the schema on an open connection.
-    pub(super) fn from_connection(conn: Connection) -> Result<Self> {
+    pub(super) fn from_connection(mut conn: Connection) -> Result<Self> {
         Self::configure(&conn)?;
         conn.execute(
             "CREATE TABLE IF NOT EXISTS groups (
@@ -30,36 +64,7 @@ impl ClipboardDB {
             [],
         )?;
 
-        // Migration: Fix incorrect item_groups foreign key reference if it exists
-        let needs_fix = {
-            let mut stmt = conn.prepare("PRAGMA foreign_key_list('item_groups')")?;
-            let mut rows = stmt.query([])?;
-            let mut found = false;
-            while let Some(row) = rows.next()? {
-                let referenced_table: String = row.get(2)?;
-                if referenced_table == "clipboard_items" {
-                    found = true;
-                    break;
-                }
-            }
-            found
-        };
-
-        if needs_fix {
-            println!("DB: Fixing incorrect item_groups schema...");
-            conn.execute("DROP TABLE item_groups", [])?;
-        }
-
-        conn.execute(
-            "CREATE TABLE IF NOT EXISTS item_groups (
-                item_id INTEGER NOT NULL,
-                group_id INTEGER NOT NULL,
-                PRIMARY KEY (item_id, group_id),
-                FOREIGN KEY(item_id) REFERENCES history(id) ON DELETE CASCADE,
-                FOREIGN KEY(group_id) REFERENCES groups(id) ON DELETE CASCADE
-            )",
-            [],
-        )?;
+        prepare_memberships(&mut conn)?;
 
         conn.execute(
             "CREATE TABLE IF NOT EXISTS item_group_confidence (
