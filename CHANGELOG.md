@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0-beta.1] - 2026-12-16
+
 ### Changed
 - Backups, restores and text exports run in the background with a busy indicator.
 - Large backups no longer require a SQL parameter per entry. Merging uses a temporary
@@ -14,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Restore errors use the theme’s error color instead of the user accent for better contrast.
+- On macOS, Ortu runs in the menu bar without a separate executable icon in the Dock.
 
 ## [2.6.1] - 2026-12-16
 
