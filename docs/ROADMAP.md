@@ -3,12 +3,12 @@
 A living, non-binding list of where Ortu is headed. Have an idea? Open a
 [discussion or issue](https://github.com/rafaelameijeiras/ortu-rune/issues).
 
-## Planned for v2.6.1
+## Shipped (v2.6.1)
 
-1. Move the native app to `crates/ortu-app` and share a root Cargo workspace with
-   `crates/ortu-core`. Keep the `ortu` binary, runtime identifiers and data paths unchanged.
-2. [Make backups portable and restores atomic](https://github.com/rafaelameijeiras/ortu-rune/issues/1).
-   Test against a fresh database and preserve compatibility with older backups.
+- Shared Cargo workspace for the app and core, with the same `ortu` binary and data paths.
+- [Portable backups and atomic restores](https://github.com/rafaelameijeiras/ortu-rune/issues/1),
+  including images and snippets in full backups.
+- Version in Settings, Help and the CLI (`ortu --version`).
 
 ## Shipped (v2.0)
 

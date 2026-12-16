@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-16
+
+### Fixed
+- Restore images, thumbnails and snippets from full backups on a new installation.
+  Older backups remain readable, but cannot supply image bytes they never stored.
+- Preserve the previous backup when saving fails and roll back failed restores.
+
+### Added
+- See the version in Settings and Help or run `ortu --version` (`-V`).
+- Install the macOS launcher in `~/Applications`. Installers now default to the
+  latest stable version and support `ORTU_VERSION` for previews or specific tags.
+
+### Changed
+- Build the native app and core from a shared Cargo workspace.
+
 ## [2.6.1-rc.2] - 2026-12-15
 
 ### Added
