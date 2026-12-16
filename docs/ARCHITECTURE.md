@@ -28,7 +28,11 @@ not interface: storage, encryption and clipboard capture.
 
 | Module | Responsibility |
 |--------|----------------|
-| `db.rs` | SQLite schema and queries: history, groups, settings, FTS5 search, backup and restore, secure groups |
+| `db.rs` | `ClipboardDB` API, shared types, connections, settings and boot cleanup |
+| `db/schema.rs` | Table creation, migrations and FTS5 setup |
+| `db/history.rs`, `db/search.rs` | Entry writes, image blobs and retention; history queries, filters and sidebar counts |
+| `db/groups.rs`, `db/snippets.rs` | Group membership and sealing; snippet storage |
+| `db/transfer.rs`, `db/backup.rs`, `db/text.rs` | Snapshot export and transactional restore; backup format and atomic writes; plain text transfers |
 | `clipboard.rs` | The capture loop, the rule-based classifier (URLs, code, JSON, secrets…) and the check that keeps a secret Ortu copied itself out of the history |
 | `crypto.rs` | AES-256-GCM sealing of sensitive entries, and Argon2id + AES-256-GCM for password-protected backups |
 | `paste.rs` | Putting text on the clipboard (flagged as confidential when it is a secret) and sending the paste keystroke |

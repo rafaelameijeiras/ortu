@@ -37,6 +37,21 @@ install.sh, install.ps1  installers for Linux and macOS, and Windows
 
 See [Architecture](ARCHITECTURE.md) for what each part does.
 
+### Change the database schema
+
+Keep the public API on `ClipboardDB`. Its implementation is split across
+`crates/ortu-core/src/db/`. For a schema change:
+
+1. Build the previous schema directly in a temporary directory in `migration_tests.rs`.
+   Opening it through the current app before seeding it would hide upgrade failures.
+2. Add the upgrade to `schema.rs` on the primary connection. Keep it safe to run
+   again. Transfer connections must not create tables or rerun migrations.
+3. Check both the first open and a reopen, including memberships and edits made
+   after the upgrade. Run `cargo test --locked -p ortu-core --lib migration_tests`.
+
+When changing restore logic, keep the transaction in `transfer.rs`. Pass its
+connection to helpers instead of locking the database again.
+
 ## Tests
 
 ```bash
