@@ -159,10 +159,9 @@ pub fn request_paste_access() {
     extern "C" {
         fn CGRequestPostEventAccess() -> bool;
     }
-    static REQUEST: std::sync::Once = std::sync::Once::new();
-    REQUEST.call_once(|| unsafe {
+    unsafe {
         CGRequestPostEventAccess();
-    });
+    }
 }
 
 /// Gives the keyboard back to the application used before this one. Must run on
@@ -343,7 +342,7 @@ pub fn send_paste_shortcut(_: &ClipboardDB) -> Result<(), String> {
     use core_graphics::event::CGEventTapLocation;
 
     if !accessibility_trusted() {
-        return Err("Allow Ortu in Accessibility settings".into());
+        return Err("Check Ortu paste access in Privacy & Security".into());
     }
     for event in mac_paste_events()? {
         event.post(CGEventTapLocation::HID);
@@ -415,7 +414,7 @@ pub fn send_paste_shortcut(db: &ClipboardDB) -> Result<(), String> {
 
 /// Sends the OS "copy" shortcut (Cmd+C on macOS, Ctrl+C elsewhere) to the
 /// frontmost app, so its current selection lands on the system clipboard. On
-/// macOS the caller checks the Accessibility permission first.
+/// macOS the caller checks permission to send keystrokes first.
 pub fn send_copy_shortcut() -> Result<(), String> {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 

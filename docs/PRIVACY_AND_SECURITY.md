@@ -67,10 +67,22 @@ you explicitly export it.
 
 ## Permissions
 
-- **macOS Accessibility** — required for Ortu to *paste into* other apps
-  (it synthesizes the paste keystroke). Grant it under
-  System Settings → Privacy & Security → Accessibility. Ortu prompts and links
-  you there when needed.
+### macOS: choose how to paste
+
+Ortu copies your selection to the clipboard. Automatic paste also sends Cmd+V
+to the focused app. **macOS 27.3 has no permission limited to sending only
+Cmd+V to every app.** Choose the narrowest access that works for you:
+
+| How you paste | Access needed on macOS 27.3 |
+|---|---|
+| Select an entry, then press Cmd+V yourself | No app-control permission. Turn off **Paste automatically** in Ortu. |
+| Paste automatically into selected apps | **Choose Apps** limits which apps Ortu can control, not which commands it can send. |
+| Paste automatically across apps without selecting destinations | A full **System & App Protection Override** grants much more than paste, including the ability to control other apps and access sensitive data. |
+
+Turning off automatic paste does not revoke permissions already granted. To
+reduce a full override, remove Ortu from the permission list and add it again
+with **Choose Apps**. [Check your macOS settings](INSTALL_NATIVE.md#macos-paste-access)
+or read [Apple's explanation of the risks](https://support.apple.com/en-us/149699).
 
 ## Distribution
 

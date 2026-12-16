@@ -114,12 +114,38 @@ the popup shows **Copy only**. Selecting an entry still copies it. On the first
 blocked paste, Ortu requests permission without replaying the paste into the
 permission dialog.
 
-If manual Cmd+V works after an update but auto-paste does not, check **Settings →
-Popup → Paste automatically** in Ortu. In macOS **System Settings → Privacy &
-Security → Accessibility**, check Ortu. If the popup still reports missing access,
-remove the old entry and add the current executable again (Cmd+Shift+G in the
-file chooser, then `~/.local/bin/ortu` for the default install). Restart Ortu and
-test with non-sensitive text in a blank document.
+### macOS paste access
+
+If manual Cmd+V works but auto-paste does not, the entry was copied. Check
+**Settings → Popup → Paste automatically** in Ortu.
+
+1. Under **macOS paste access**, click **Request access**. Ortu asks macOS for
+   permission without reading the clipboard or sending a test keystroke.
+2. Review the system prompt. If it does not appear, click **Open Settings**.
+   On v2.8.0-beta.1 and earlier, which lack these buttons, try selecting an
+   entry in the popup and open **System Settings → Privacy & Security** yourself.
+3. Return to Ortu Settings to refresh the status. **Manage access** opens
+   Privacy & Security to review which destinations you have authorized.
+
+**After an update:** current macOS binaries are signed ad hoc. The executable's
+signing identity can change between builds even when the path stays the same.
+macOS may not apply the previous permission to the new build. If the old entry
+is still listed but no longer works, remove only that entry, try automatic paste
+again and select the new request. You do not need to reset all privacy settings.
+
+- **macOS 27.3 and later:** open **System & App Protection Override**. If Ortu
+  isn't listed, use **+ → Recently Requested → Ortu**. Select **Choose Apps**
+  and include the destination (start with TextEdit). If Ortu is already listed,
+  check its allowed applications. An empty Accessibility list is not conclusive.
+- **macOS 27 through 27.2:** check **Device Control and Data Access**.
+- **Earlier macOS:** check **Accessibility**.
+
+On macOS 27.3, the broad warning about access to all your data is for a full
+override, not a paste-only permission. To avoid it, go back and use **Choose
+Apps** or paste manually. [Compare the permission options](PRIVACY_AND_SECURITY.md#macos-choose-how-to-paste).
+
+Test again in TextEdit. If it works there but not elsewhere, check whether the
+other destination is also allowed.
 
 ## 5. Start at login (Linux)
 

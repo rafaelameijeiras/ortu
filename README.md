@@ -119,7 +119,7 @@ snippets, backup/restore and export, and the file helpers, so the rules exist on
   outside Ortu, use `scripts/open-backup.py`. Details:
   [Configuration](docs/CONFIGURATION.md#password-protected-backups).
 - Image thumbnails on file cards, an About line and, on macOS, a notice when
-  the Accessibility permission is missing.
+  permission to send keystrokes is missing.
 - Settings and a help page, tray icon with pause and capture, on Linux Wayland
   (niri), macOS and Windows.
 
@@ -183,7 +183,7 @@ See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
 |----------|--------|-------|
 | Linux x86_64 | ✅ | Wayland (tested on niri); pasting needs `wtype` |
 | Windows 10/11 (64-bit) | ✅ | The binary is not signed, SmartScreen may warn |
-| macOS (Apple silicon) | ⏳ | Needs Accessibility permission for direct paste; the prebuilt binary is not published yet |
+| macOS (Apple silicon) | ✅ | [Check paste access](docs/INSTALL_NATIVE.md#macos-paste-access) for direct paste |
 
 ## Install
 
@@ -211,7 +211,7 @@ Coming from CopyQ? See **[Migrating from CopyQ](docs/MIGRATING_FROM_COPYQ.md)**.
 
 ### macOS note
 
-`install.sh` clears the quarantine attribute and signs the binary ad hoc, so macOS may still ask you to allow it once. Pasting into other apps needs Accessibility permission: **System Settings → Privacy & Security → Accessibility** → enable Ortu.
+`install.sh` clears the quarantine attribute and signs the binary ad hoc, so macOS may still ask you to allow it once. For automatic paste, check [macOS paste access](docs/INSTALL_NATIVE.md#macos-paste-access).
 
 ### Windows SmartScreen note
 

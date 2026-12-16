@@ -796,7 +796,7 @@ fn os_mods() -> Mods {
 fn paste_hint(enabled: bool, allowed: bool) -> Option<&'static str> {
     match (enabled, allowed) {
         (false, _) => Some("Copy only · Enable Paste automatically in Ortu Settings"),
-        (true, false) => Some("Copy only · Allow Ortu in Privacy & Security → Accessibility"),
+        (true, false) => Some("Copy only · Check paste access in Privacy & Security"),
         (true, true) => None,
     }
 }
@@ -805,8 +805,10 @@ fn paste_hint(enabled: bool, allowed: bool) -> Option<&'static str> {
 fn may_send_keys() -> bool {
     #[cfg(target_os = "macos")]
     if !paste::accessibility_trusted() {
-        paste::request_paste_access();
-        eprintln!("not allowed to send keys: allow this program in System Settings -> Privacy & Security -> Accessibility");
+        // Limit automatic prompts, but leave explicit retries in Settings available.
+        static REQUEST: std::sync::Once = std::sync::Once::new();
+        REQUEST.call_once(paste::request_paste_access);
+        eprintln!("not allowed to send keys: check Privacy & Security for Ortu paste access (see Ortu Help)");
         return false;
     }
     true
@@ -2252,7 +2254,7 @@ mod tests {
         let (dir, db, mut rt) = start("paste-hint", |_| {});
         rt.update(|s, _| s.paste_hint = paste_hint(true, false));
         settle(&mut rt);
-        assert!(texts(&rt).iter().any(|t| t.contains("Accessibility")));
+        assert!(texts(&rt).iter().any(|t| t.contains("Privacy & Security")));
         // A missing entry fails before any clipboard operation.
         rt.update(|s, _| assert!(!s.copy(-1)));
         settle(&mut rt);

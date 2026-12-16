@@ -52,8 +52,8 @@ This happens with unsigned builds. Clear the quarantine attribute (see the
 README's Gatekeeper section).
 
 **Paste into other apps doesn't work.**
-Grant Accessibility permission: System Settings → Privacy & Security →
-Accessibility → enable Ortu. The app links you there when needed.
+If manual Cmd+V works, check [macOS paste access](INSTALL_NATIVE.md#macos-paste-access).
+On macOS 27.3 and later, check **System & App Protection Override** and the destination app.
 
 ## Windows
 

@@ -757,7 +757,7 @@ fn app(
             // Pasting from the popup silently does nothing without this permission.
             #[cfg(target_os = "macos")]
             if !paste::accessibility_trusted() {
-                main.notify("Pasting needs Accessibility: System Settings, Privacy & Security, Accessibility");
+                main.notify("Check paste access in Privacy & Security. See Ortu Help for your macOS version.");
             }
             main
         })

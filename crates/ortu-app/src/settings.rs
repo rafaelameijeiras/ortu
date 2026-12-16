@@ -30,7 +30,28 @@ const HELP_BODY: &str = "help-body";
 /// How far an arrow key scrolls.
 const LINE: f32 = 40.0;
 
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, PartialEq)]
+enum PasteAccess {
+    Missing,
+    Requested,
+    Allowed,
+}
+
+#[cfg(target_os = "macos")]
+impl PasteAccess {
+    fn checked(self, allowed: bool) -> Self {
+        match (allowed, self) {
+            (true, _) => Self::Allowed,
+            (false, Self::Requested) => Self::Requested,
+            (false, _) => Self::Missing,
+        }
+    }
+}
+
 pub struct Settings {
+    #[cfg(target_os = "macos")]
+    paste_access: PasteAccess,
     db: Arc<ClipboardDB>,
     popup: AppHandle<Popup>,
     me: AppHandle<Settings>,
@@ -195,6 +216,12 @@ fn app(db: Arc<ClipboardDB>, popup: AppHandle<Popup>) -> App<Settings> {
     let spec = AppSpec::<Settings>::new(TITLE, SIZE, || unreachable!(), view);
     let app = App::new(spec);
     let me = app.handle();
+    #[cfg(target_os = "macos")]
+    let app = app.on_focus(|s, focused, _| {
+        if focused {
+            s.paste_access = s.paste_access.checked(ortu_core::paste::accessibility_trusted());
+        }
+    });
     app
         .chrome(NATIVE_TITLEBAR)
         .app_id(APP_ID)
@@ -204,7 +231,11 @@ fn app(db: Arc<ClipboardDB>, popup: AppHandle<Popup>) -> App<Settings> {
         .init(move || {
             let max = prefs::retention_max(&db);
             let custom = TextEdit::new(if prefs::is_preset(max) { String::new() } else { max.to_string() });
-            Settings { db, popup, me, help: false, offset: Rc::default(), failed: false, custom, notice: None, capturing: None, refused: None }
+            Settings {
+                #[cfg(target_os = "macos")]
+                paste_access: PasteAccess::Missing.checked(ortu_core::paste::accessibility_trusted()),
+                db, popup, me, help: false, offset: Rc::default(), failed: false, custom, notice: None, capturing: None, refused: None,
+            }
         })
 }
 
@@ -252,6 +283,39 @@ fn badge(p: &Palette) -> El {
 fn named_for(db_key: &str, title: &str, description: &str, p: &Palette) -> El {
     let base = named(title, description, p);
     if config::locked(db_key) { base.child(row().child(badge(p))) } else { base }
+}
+
+#[cfg(target_os = "macos")]
+fn paste_access_card(access: PasteAccess, p: &Palette) -> El {
+    let (label, detail) = match access {
+        PasteAccess::Missing => ("Request access", "Allow Ortu to send ⌘V. Choose specific apps if macOS offers that option."),
+        PasteAccess::Requested => ("Open Settings", "No prompt? In Privacy & Security, check Ortu’s permissions. See Help for your macOS version."),
+        PasteAccess::Allowed => ("Manage access", "Access granted. macOS may still limit which apps accept automatic paste."),
+    };
+    let button = row().key("paste-access").h(30.0).px(10.0).radius(8.0).center()
+        .focusable(true).role("button").label(label)
+        .fill(p.accent).child(words(label, 12.0, 600.0, p.on_accent))
+        .on_press(|s: &mut Settings| {
+            if s.paste_access == PasteAccess::Missing {
+                // Never send a test keystroke or replay an entry into the system prompt.
+                s.paste_access = PasteAccess::Requested;
+                #[cfg(not(test))]
+                {
+                    ortu_core::paste::request_paste_access();
+                    s.paste_access = s.paste_access.checked(ortu_core::paste::accessibility_trusted());
+                }
+            } else {
+                #[cfg(not(test))]
+                match std::process::Command::new("/usr/bin/open")
+                    .arg("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension")
+                    .status()
+                {
+                    Ok(status) if status.success() => {}
+                    _ => eprintln!("Cannot open Privacy & Security"),
+                }
+            }
+        });
+    card(p).child(named("macOS paste access", detail, p)).child(button)
 }
 
 fn switch(db: &ClipboardDB, setting: &'static Toggle, p: &Palette) -> El {
@@ -400,8 +464,12 @@ fn settings_part(s: &Settings, look: Appearance, p: &Palette) -> El {
         .w_full()
         .gap(8.0)
         .child(heading("Popup", p))
-        .child(switch(db, &prefs::PASTE_ON_SELECT, p))
-        .child(switch(db, &prefs::CENTER_POPUP, p))
+        .child(switch(db, &prefs::PASTE_ON_SELECT, p));
+    #[cfg(target_os = "macos")]
+    {
+        popup = popup.child(paste_access_card(s.paste_access, p));
+    }
+    popup = popup.child(switch(db, &prefs::CENTER_POPUP, p))
         .child(size);
     if cfg!(target_os = "linux") {
         let chosen = prefs::paste_shortcut(db);
@@ -752,6 +820,25 @@ mod tests {
         assert!(pair(&w) == (color("#60a5fa"), color("#60a5fa")));
         w.click("accent-#ff8a3d");
         assert!(pair(&w) == default);
+        w.close();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn paste_access_tracks_request_grant_and_revocation_without_changing_preferences() {
+        let mut w = Windows::open("paste-access", |_| {});
+        w.settings.update(|s, _| s.paste_access = PasteAccess::Missing);
+        w.settings.frame(1.0);
+        let shows = |w: &Windows, label: &str| texts(&w.settings).iter().any(|t| t == label);
+        assert!(shows(&w, "Request access"));
+        w.click("paste-access");
+        assert!(shows(&w, "Open Settings"));
+        for (allowed, label) in [(false, "Open Settings"), (true, "Manage access"), (false, "Request access")] {
+            w.settings.update(move |s, _| s.paste_access = s.paste_access.checked(allowed));
+            w.settings.frame(1.0);
+            assert!(shows(&w, label));
+        }
+        assert_eq!(w.stored("paste_on_select"), None);
         w.close();
     }
 
