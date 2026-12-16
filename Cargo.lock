@@ -2567,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "ortu-app"
-version = "2.7.0-beta.1"
+version = "2.8.0-beta.1"
 dependencies = [
  "chrono",
  "image",

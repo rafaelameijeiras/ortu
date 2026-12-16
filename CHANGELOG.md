@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.0-beta.1] - 2026-12-16
+
+### Changed
+- On macOS, send Command directly with the paste keystroke. The popup shows
+  when automatic paste is disabled or macOS denies permission to send keys.
+  If a permission prompt opens, select the entry again after granting access.
+- Separate database operations, migrations and main window actions into modules
+  without changing the backup format.
+
 ### Fixed
 - Preserve valid group memberships when repairing an older database whose group
   links point to the wrong table. The repair rolls back if copying the links fails.

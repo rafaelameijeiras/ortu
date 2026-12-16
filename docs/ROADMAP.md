@@ -3,11 +3,15 @@
 A living, non-binding list of where Ortu is headed. Have an idea? Open a
 [discussion or issue](https://github.com/rafaelameijeiras/ortu-rune/issues).
 
-## In beta (v2.7.0)
+## In beta (v2.8.0)
+
+- [Separate database and window responsibilities](https://github.com/rafaelameijeiras/ortu-rune/issues/3).
+- Verify automatic paste into other apps on macOS, including after updates.
+
+## Previous beta (v2.7.0)
 
 - [Background transfers and large histories](https://github.com/rafaelameijeiras/ortu-rune/issues/2).
   Test export, restore and retry with a separate data folder before upgrading your daily installation.
-- Next: [separate database and window responsibilities](https://github.com/rafaelameijeiras/ortu-rune/issues/3) (v2.8.0).
 
 ## Shipped (v2.6.1)
 
