@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Backups, restores and text exports run in the background with a busy indicator.
+- Large backups no longer require a SQL parameter per entry. Merging uses a temporary
+  lookup to avoid scanning the full history for every entry.
+
 ## [2.6.1] - 2026-12-16
 
 ### Fixed

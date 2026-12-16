@@ -12,6 +12,121 @@ fn db() -> ClipboardDB {
     ClipboardDB::from_connection(Connection::open_in_memory().unwrap()).unwrap()
 }
 
+// Use one process per size to measure peak memory independently of Cargo.
+#[test]
+#[ignore = "large synthetic transfer; run explicitly in release mode"]
+fn large_history_export_round_trips_10k() {
+    large_history_export_round_trips(10_000);
+}
+
+#[test]
+#[ignore = "large synthetic transfer; run explicitly in release mode"]
+fn large_history_export_round_trips_100k() {
+    large_history_export_round_trips(100_000);
+}
+
+fn large_history_export_round_trips(count: i64) {
+    use std::time::Instant;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("history.json");
+    let source = ClipboardDB::open(Some(&dir.path().join("source"))).unwrap();
+    let hash = image_hash();
+    // Distinct labels share one image. Half the entries have a group and
+    // every tenth item has two; the remaining entries are ungrouped.
+    {
+        let conn = source.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO blobs(hash, mime, data, thumb) VALUES (?1, 'image/png', ?2, ?3)",
+            params![hash, PNG, THUMB],
+        )
+        .unwrap();
+        conn.execute_batch("INSERT INTO groups(name) VALUES ('Even'), ('Tenth');")
+            .unwrap();
+        conn.execute(
+            "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n < ?1)
+             INSERT INTO history(id, content_type, raw_content, description)
+             SELECT n, CASE WHEN n%100 = 0 THEN 'image' ELSE 'text' END,
+                    CASE WHEN n%100 = 0 THEN ?2 ELSE 'note-' || n END, 'label-' || n FROM seq",
+            params![count, hash],
+        )
+        .unwrap();
+        conn.execute_batch(
+            "INSERT INTO item_groups(item_id,group_id)
+             SELECT h.id,g.id FROM history h CROSS JOIN groups g
+             WHERE (g.name='Even' AND h.id%2=0) OR (g.name='Tenth' AND h.id%10=0);",
+        )
+        .unwrap();
+    }
+    let start = Instant::now();
+    let result = source.backup_to_file(&file, None);
+    eprintln!("{count} export: {:?}", start.elapsed());
+    result.unwrap();
+    drop(source);
+    let dest = ClipboardDB::open(Some(&dir.path().join("destination"))).unwrap();
+    for mode in ["replace", "merge"] {
+        let start = Instant::now();
+        dest.restore_from_file(&file, mode, || panic!("no key needed"))
+            .unwrap();
+        eprintln!("{count} {mode}: {:?}", start.elapsed());
+        assert_eq!(dest.get_blob(&hash).unwrap(), PNG);
+        let conn = dest.conn.lock().unwrap();
+        let totals: (i64, i64, i64, i64) = conn
+            .query_row(
+                "SELECT (SELECT count(*) FROM history), (SELECT count(*) FROM blobs),
+                    (SELECT count(*) FROM history WHERE content_type='image'),
+                    (SELECT count(*) FROM item_groups)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(totals, (count, 1, count / 100, count / 2 + count / 10));
+    }
+}
+
+#[test]
+fn merge_distinguishes_shared_prefixes_and_remembers_new_items() {
+    let source = db();
+    let dest = db();
+    let prefix = "same beginning ".repeat(10);
+    let first = format!("{prefix}A");
+    let second = format!("{prefix}B");
+    dest.insert_item(first.clone(), None).unwrap();
+    source.insert_item(second.clone(), None).unwrap();
+    let mut backup: BackupData =
+        serde_json::from_str(&source.get_all_data_json(None).unwrap()).unwrap();
+    backup.history.push(backup.history[0].clone());
+    let json = serde_json::to_string(&backup).unwrap();
+    for _ in 0..2 {
+        dest.restore_from_json(&json, "merge").unwrap();
+        let items = dest.get_history(None).unwrap();
+        assert_eq!(items.len(), 2);
+        assert!(items.iter().any(|i| i.raw_content == first));
+        assert!(items.iter().any(|i| i.raw_content == second));
+    }
+}
+
+#[test]
+fn transfer_connection_keeps_ui_reads_live_and_hides_uncommitted_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let ui = std::sync::Arc::new(ClipboardDB::open(Some(dir.path())).unwrap());
+    ui.insert_item("before".into(), None).unwrap();
+    let worker = ui.transfer_connection().unwrap();
+    assert!(!std::sync::Arc::ptr_eq(&worker, &ui));
+    let mut conn = worker.conn.lock().unwrap();
+    let tx = conn.transaction().unwrap();
+    tx.execute("DELETE FROM history", []).unwrap();
+    assert_eq!(ui.get_history(None).unwrap()[0].raw_content, "before");
+    tx.commit().unwrap();
+    assert!(ui.get_history(None).unwrap().is_empty());
+
+    // A fallback database has no file: never silently export an empty database.
+    let memory = std::sync::Arc::new(db());
+    assert!(std::sync::Arc::ptr_eq(
+        &memory,
+        &memory.transfer_connection().unwrap()
+    ));
+}
+
 #[test]
 fn full_backup_restores_on_fresh_db() {
     let source = db();

@@ -191,8 +191,23 @@ impl ClipboardDB {
         Self::from_connection(conn)
     }
 
-    /// Prepares the schema on an open connection.
-    fn from_connection(conn: Connection) -> Result<Self> {
+    /// Use a separate WAL connection for long transfers so that UI reads never
+    /// queue behind their connection mutex. Never create or migrate a second DB.
+    pub fn transfer_connection(self: &std::sync::Arc<Self>) -> Result<std::sync::Arc<Self>> {
+        let path = {
+            let conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
+            conn.path().unwrap_or_default().to_owned()
+        };
+        if path.is_empty() {
+            // An in-memory fallback has no other connection to the same data.
+            return Ok(self.clone());
+        }
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        Self::configure(&conn)?;
+        Ok(std::sync::Arc::new(Self { conn: Mutex::new(conn), fts_enabled: self.fts_enabled }))
+    }
+
+    fn configure(conn: &Connection) -> Result<()> {
         // Performance pragmas: WAL + relaxed sync, in-memory temp tables, an
         // 8 MB page cache, 256 MB memory-mapped I/O, and bounded WAL checkpoints.
         conn.execute_batch(
@@ -204,8 +219,12 @@ impl ClipboardDB {
              PRAGMA mmap_size = 268435456;
              PRAGMA wal_autocheckpoint = 256;
              PRAGMA secure_delete = ON;",
-        )?;
+        )
+    }
 
+    /// Prepares the schema on an open connection.
+    fn from_connection(conn: Connection) -> Result<Self> {
+        Self::configure(&conn)?;
         conn.execute(
             "CREATE TABLE IF NOT EXISTS groups (
                 id INTEGER PRIMARY KEY,
@@ -1905,113 +1924,74 @@ impl ClipboardDB {
     }
 
     fn backup_data(&self, selected_groups: Option<Vec<String>>, ungrouped: bool) -> Result<BackupData> {
-        let conn = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
+        let mut guard = self.conn.lock().map_err(|_| rusqlite::Error::InvalidQuery)?;
+        // History, groups, snippets and blobs must come from the same snapshot
+        // even if another connection captures or prunes entries mid-export.
+        let conn = guard.transaction()?;
 
         let names = selected_groups.unwrap_or_default();
         let everything = names.is_empty() && !ungrouped;
-        const COLUMNS: &str = "h.id, h.content_type, h.raw_content, h.category, h.is_permanent, h.created_at, h.description, COALESCE(h.is_manual, 0), COALESCE(h.is_sensitive, 0)";
-
-        // 1. Determine which items to fetch
-        let params_vec: Vec<String> = names.clone();
-        let final_sql = if everything {
-            format!("SELECT {COLUMNS} FROM history h")
-        } else if names.is_empty() {
-            format!(
-                "SELECT {COLUMNS} FROM history h
-                 WHERE NOT EXISTS (SELECT 1 FROM item_groups ig WHERE ig.item_id = h.id)"
-            )
+        // NULL selects everything. A single JSON parameter also bounds the
+        // variable count when the user selects a large number of groups.
+        let selection = if everything {
+            None
         } else {
-            let placeholders: Vec<String> = names.iter().map(|_| "?".to_string()).collect();
-            let or_ungrouped = if ungrouped { " OR ig.item_id IS NULL" } else { "" };
-            format!(
-                "SELECT DISTINCT {COLUMNS} FROM history h
-                 LEFT JOIN item_groups ig ON h.id = ig.item_id
-                 LEFT JOIN groups g ON ig.group_id = g.id
-                 WHERE g.name IN ({}){or_ungrouped}",
-                placeholders.join(",")
-            )
+            Some(serde_json::to_string(&names)
+                .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?)
         };
-
-        let mut stmt = conn.prepare(&final_sql)?;
-        let params = rusqlite::params_from_iter(params_vec.iter());
-
-        let history_iter = stmt.query_map(params, |row| {
-            // Backup keeps sensitive content as-is (encrypted), so a restore on
-            // the same machine (same key) round-trips it.
-            Ok(ClipboardItem {
-                id: row.get(0)?,
+        let mut stmt = conn.prepare(
+            "SELECT h.id, h.content_type, h.raw_content, h.category, h.is_permanent,
+                    h.created_at, h.description, COALESCE(h.is_manual, 0),
+                    COALESCE(h.is_sensitive, 0), g.name
+             FROM history h
+             LEFT JOIN item_groups ig ON ig.item_id = h.id
+             LEFT JOIN groups g ON g.id = ig.group_id
+             WHERE ?1 IS NULL OR (?2 AND ig.item_id IS NULL)
+                OR g.name IN (SELECT value FROM json_each(?1))
+             ORDER BY h.id, ig.group_id",
+        )?;
+        let mut rows = stmt.query(params![selection, ungrouped])?;
+        // Memberships for one entry are contiguous. Read its payload once,
+        // without collecting IDs for a second, unbounded IN (...) query.
+        let mut history: Vec<ClipboardItem> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let id = row.get(0)?;
+            let group: Option<String> = row.get(9)?;
+            if let Some(item) = history.last_mut().filter(|item| item.id == id) {
+                item.groups.extend(group);
+                continue;
+            }
+            let mut category: Option<String> = row.get(3)?;
+            if !everything && category.as_ref().is_some_and(|c| !names.contains(c)) {
+                category = group.clone();
+            }
+            history.push(ClipboardItem {
+                id,
                 content_type: row.get(1)?,
                 raw_content: row.get(2)?,
-                category: row.get(3)?,
-                groups: Vec::new(),
+                category,
+                groups: group.into_iter().collect(),
                 is_permanent: row.get(4)?,
                 created_at: row.get(5)?,
                 description: row.get(6)?,
                 is_manual: row.get(7)?,
                 is_sensitive: row.get(8)?,
-            })
-        })?;
-        let mut history: Vec<ClipboardItem> = history_iter.collect::<Result<_, _>>()?;
-
-        // 2. Populate groups for these items
-        if !history.is_empty() {
-            let item_ids: Vec<String> = history.iter().map(|i| i.id.to_string()).collect();
-            let placeholders: Vec<String> = item_ids.iter().map(|_| "?".to_string()).collect();
-            let sql_groups = format!(
-                "SELECT ig.item_id, g.name 
-                 FROM item_groups ig 
-                 JOIN groups g ON ig.group_id = g.id
-                 WHERE ig.item_id IN ({})",
-                placeholders.join(",")
-            );
-
-            let mut stmt_g = conn.prepare(&sql_groups)?;
-            let params_g = rusqlite::params_from_iter(item_ids.iter());
-            let g_rows = stmt_g.query_map(params_g, |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-            })?;
-
-            let mut groups_map: HashMap<i64, Vec<String>> = HashMap::new();
-            for r in g_rows {
-                let (item_id, group_name) = r?;
-                groups_map.entry(item_id).or_default().push(group_name);
-            }
-
-            for item in &mut history {
-                item.groups = groups_map.remove(&item.id).unwrap_or_default();
-                if !everything {
-                    item.groups.retain(|g| names.contains(g));
-                    if item.category.as_ref().is_some_and(|c| !names.contains(c)) {
-                        item.category = item.groups.first().cloned();
-                    }
-                }
-            }
+            });
         }
 
-        // 3. Get relevant groups: all of them, none for the ungrouped alone, or the selected ones.
-        let group_sql = if everything {
-            "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups".to_string()
-        } else {
-            let placeholders: Vec<String> = names.iter().map(|_| "?".to_string()).collect();
-            format!(
-                "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups WHERE name IN ({})",
-                placeholders.join(",")
-            )
-        };
-
-        let mut stmt_grp = conn.prepare(&group_sql)?;
-        let grp_params_vec: Vec<String> = if everything { Vec::new() } else { names.clone() };
-        let grp_params = rusqlite::params_from_iter(grp_params_vec.iter());
-
-        let groups_iter = stmt_grp.query_map(grp_params, |row| {
+        // Include selected groups even when they have no entries.
+        let mut stmt = conn.prepare(
+            "SELECT id, name, is_system, COALESCE(is_secure, 0) FROM groups
+             WHERE ?1 IS NULL OR name IN (SELECT value FROM json_each(?1))",
+        )?;
+        let groups = stmt.query_map([selection], |row| {
             Ok(Group {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 is_system: row.get(2)?,
                 is_secure: row.get(3)?,
             })
-        })?;
-        let groups: Vec<Group> = groups_iter.collect::<Result<_, _>>()?;
+        })?.collect::<Result<Vec<_>>>()?;
 
         Ok(BackupData {
             version: backup::VERSION,
@@ -2067,15 +2047,29 @@ impl ClipboardDB {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
             )?;
 
-            // For checking existence in Merge mode
-            // Same text under another label is another entry (two accounts may
-            // share a password); an unlabelled copy takes the incoming label.
-            let mut check_stmt = tx.prepare(
-                "SELECT id FROM history
-                 WHERE raw_content = ?1 AND content_type = ?3 AND (?2 = '' OR IFNULL(description, '') IN (?2, ''))
-                 ORDER BY IFNULL(description, '') = ?2 DESC
-                 LIMIT 1",
-            )?;
+            // Index candidates only for this merge (temp_store = MEMORY). A bounded
+            // prefix avoids copying entire clips. Always compare the full value and
+            // prefer the exact label over adopting an unlabelled entry.
+            let mut lookup = if mode == "merge" {
+                tx.execute_batch(
+                    "CREATE TEMP TABLE merge_candidates (
+                         prefix BLOB, item_id INTEGER, PRIMARY KEY(prefix, item_id)
+                     ) WITHOUT ROWID;
+                     INSERT INTO merge_candidates SELECT substr(CAST(raw_content AS BLOB), 1, 64), id FROM history;",
+                )?;
+                Some((
+                    tx.prepare(
+                        "SELECT h.id FROM merge_candidates m JOIN history h ON h.id = m.item_id
+                         WHERE m.prefix = substr(CAST(?1 AS BLOB), 1, 64)
+                           AND h.raw_content = ?1 AND h.content_type = ?3
+                           AND (?2 = '' OR IFNULL(h.description, '') IN (?2, ''))
+                         ORDER BY IFNULL(h.description, '') = ?2 DESC, h.id LIMIT 1",
+                    )?,
+                    tx.prepare("INSERT INTO merge_candidates VALUES (substr(CAST(?1 AS BLOB), 1, 64), ?2)")?,
+                ))
+            } else {
+                None
+            };
             let mut label_stmt = tx.prepare(
                 "UPDATE history SET description = ?2
                  WHERE id = ?1 AND IFNULL(description, '') = '' AND ?2 != ''",
@@ -2089,8 +2083,7 @@ impl ClipboardDB {
             for item in backup.history {
                 let mut item_id = -1;
 
-                if mode == "merge" {
-                    // Check if exists
+                if let Some((check_stmt, _)) = &mut lookup {
                     let label = item.description.as_deref().unwrap_or("");
                     let existing = check_stmt
                         .query_row(params![item.raw_content, label, item.content_type], |row| row.get(0))
@@ -2113,6 +2106,9 @@ impl ClipboardDB {
                         item.is_sensitive
                     ])?;
                     item_id = tx.last_insert_rowid();
+                    if let Some((_, remember)) = &mut lookup {
+                        remember.execute(params![item.raw_content, item_id])?;
+                    }
                 }
 
                 // Restore/Merge item groups
@@ -2124,6 +2120,8 @@ impl ClipboardDB {
 
         if mode == "replace" {
             Self::prune_orphan_blobs(&tx)?;
+        } else {
+            tx.execute_batch("DROP TABLE temp.merge_candidates")?;
         }
         let sealed = key.map(|k| Self::seal_in_transaction(&tx, k)).transpose()?.unwrap_or(false);
         tx.commit()?;

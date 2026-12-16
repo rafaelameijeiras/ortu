@@ -268,6 +268,10 @@ Inside that directory:
   are skipped. To move images to another machine, make a new backup on the original
   machine and restore it with Ortu 2.6.1 or later.
 - **Export** writes plain text for a single group or the whole history.
+- **While a transfer runs**, Ortu shows whether it is reading, exporting or restoring.
+  Only one transfer runs at a time. Escape and the main window's close button do not
+  cancel it. Wait for the result before closing the window. If a backup or restore
+  fails, correct the problem and retry from the same dialog.
 - **Password (native app).** The backup dialog has an optional password. With one, the
   whole file is encrypted (see below); the import dialog asks for it only when the file
   needs it.
