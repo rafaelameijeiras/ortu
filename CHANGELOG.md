@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Large backups no longer require a SQL parameter per entry. Merging uses a temporary
   lookup to avoid scanning the full history for every entry.
 
+### Fixed
+- Restore errors use the theme’s error color instead of the user accent for better contrast.
+
 ## [2.6.1] - 2026-12-16
 
 ### Fixed

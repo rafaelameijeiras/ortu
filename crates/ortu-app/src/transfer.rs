@@ -253,7 +253,7 @@ pub fn view<S: Transfers>(open: &Transfer, groups: &[String], passwords: &Passwo
                 ));
             }
             if let Some(error) = &file.error {
-                panel = panel.child(text(error.clone()).font(small(11.0, 500.0)).color(p.accent));
+                panel = panel.child(text(error.clone()).font(small(12.0, 500.0)).color(p.danger).wrap());
             }
         }
     }
