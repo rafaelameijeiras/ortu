@@ -52,6 +52,16 @@ Keep the public API on `ClipboardDB`. Its implementation is split across
 When changing restore logic, keep the transaction in `transfer.rs`. Pass its
 connection to helpers instead of locking the database again.
 
+### Change a main window action
+
+Keep shared dialog widgets in `crates/ortu-app/src/` and their main window
+callbacks in `main_window/`. For example, `transfer.rs` draws the backup dialog;
+`main_window/transfers.rs` handles chooser results, starts workers and applies
+completion events. `main_window/render.rs` places the dialog over the history.
+
+Exercise the whole interaction in `main_window/tests.rs` with the headless
+`Windows` harness. Run `cargo test --locked -p ortu-app --bin ortu main_window::tests`.
+
 ## Tests
 
 ```bash

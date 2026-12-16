@@ -48,7 +48,10 @@ The core knows nothing about the interface. It reaches the application through t
 | Area | Files |
 |------|-------|
 | Popup, request handling, tray and hotkeys | `main.rs`, `browse.rs`, `tray.rs`, `capture.rs` |
-| Main window | `main_window.rs`, `editor.rs`, `picker.rs`, `snippets.rs`, `transfer.rs` |
+| Main window state, keyboard routing and popup sync | `main_window.rs` |
+| Main window actions | `main_window/transfers.rs` (file dialogs and workers), `main_window/editing.rs`, `main_window/snippet_actions.rs` |
+| Main window layout and display helpers | `main_window/render.rs`, `main_window/presentation.rs` |
+| Dialog widgets | `editor.rs`, `picker.rs`, `snippets.rs`, `transfer.rs` |
 | Entry model and menu | `entry.rs`, `context_menu.rs`, `preview.rs` |
 | Settings, help and the config file | `settings.rs`, `help.rs`, `prefs.rs`, `config.rs`, `keymap.rs` |
 | Look | `palette.rs`, `icons.rs`, `ui.rs` |
