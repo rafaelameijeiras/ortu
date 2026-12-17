@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-17
+
+First stable release since 2.6.1. It includes the changes of 2.7.0-beta.1,
+2.8.0-beta.1 and 2.8.0-beta.2.
+
+### Added
+- Request macOS paste access from Settings → Popup and check the permission again when returning to Ortu.
+
+### Changed
+- Backups, restores and text exports run in the background with a busy indicator.
+- Large backups no longer require a SQL parameter per entry. Merging uses a temporary
+  lookup to avoid scanning the full history for every entry.
+- On macOS, send Command directly with the paste keystroke. The popup shows
+  when automatic paste is disabled or macOS denies permission to send keys.
+- Separate database operations, migrations and main window actions into modules
+  without changing the backup format.
+
+### Fixed
+- Preserve valid group memberships when repairing an older database whose group
+  links point to the wrong table. The repair rolls back if copying the links fails.
+- Restore errors use the theme’s error color instead of the user accent for better contrast.
+- On macOS, Ortu runs in the menu bar without a separate executable icon in the Dock.
+
 ## [2.8.0-beta.2] - 2026-12-16
 
 ### Added
