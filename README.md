@@ -159,21 +159,19 @@ See the full breakdown in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## Screenshots
 
-> These screenshots show the removed Tauri interface and will be replaced.
-
 **Main window** — full clipboard history with search, type filters (URLs, text, files) and groups.
 
 ![Main window with clipboard history](docs/assets/1.png)
 
 **Quick popup** — summon a lightweight picker over any app with a global hotkey.
 
-![Quick-access popup over the desktop](docs/assets/2.png)
+![Quick-access popup](docs/assets/2.png)
 
 **Paste Stack** — queue items from any app and paste them back in order.
 
 ![Paste Stack panel](docs/assets/4.png)
 
-**Settings** — themes, secret auto-masking, history retention and rebindable global shortcuts.
+**Settings** — themes, accent colour, automatic paste, history retention and, on macOS and Windows, rebindable global shortcuts.
 
 ![Settings window](docs/assets/3.png)
 
