@@ -101,6 +101,8 @@ impl Windows {
             std::thread::sleep(Duration::from_millis(5));
             self.settle();
         }
+        // The job can finish after the popup's last frame: let it hear of it.
+        self.settle();
     }
 
     fn click(&mut self, key: &str) {
