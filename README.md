@@ -231,7 +231,7 @@ If Windows shows **"Windows protected your PC"**, click **More info** →
 | Add selected item to stack | `⌘S` | `Ctrl+S` |
 | Open the entry menu | `⌘↵` | `Ctrl+Enter`, `Shift+F10` |
 
-Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCUTS.md](docs/SHORTCUTS.md)**.
+Global shortcuts are **rebindable** in Settings on macOS and Windows; on Linux you bind them in your desktop (see below). Full reference: **[docs/SHORTCUTS.md](docs/SHORTCUTS.md)**.
 
 ### Command line
 
@@ -246,7 +246,19 @@ Global shortcuts are **rebindable** in Settings. Full reference: **[docs/SHORTCU
 
 The popup can be resized and reopens at that size; `Ctrl+0` (`⌘0`) restores the default. On niri it needs the window rule below to stay floating.
 
-Wayland compositors do not let apps register global shortcuts, so bind the command in the compositor. For [niri](https://github.com/YaLTeR/niri), add this to your `config.kdl`. The three windows (popup, main window, settings) each have their own app id, and a niri config reloads on save, so the rule applies to windows opened afterwards:
+On Linux, Ortu does not register global shortcuts, so Settings has no section for them: bind the commands in your desktop or compositor.
+
+On **KDE Plasma**, open **System Settings → Keyboard → Shortcuts**, choose **Add New → Command or Script** and add one entry per command, with the keys you want. For example:
+
+| Command | Suggested keys |
+|---------|----------------|
+| `ortu --popup` | `Alt+V` |
+| `ortu --paste-next` | `Alt+Shift+V` |
+| `ortu --copy-stack` | `Ctrl+Shift+C` |
+
+Menu names can differ slightly between Plasma versions. If `ortu` is not in your `PATH`, use the full path to the binary. `--paste-next` and `--copy-stack` need Ortu to be running. `Ctrl+Shift+C` is *copy* in many terminals, so you may prefer other keys there.
+
+For [niri](https://github.com/YaLTeR/niri), add this to your `config.kdl`. The three windows (popup, main window, settings) each have their own app id, and a niri config reloads on save, so the rule applies to windows opened afterwards:
 
 ```kdl
 binds {

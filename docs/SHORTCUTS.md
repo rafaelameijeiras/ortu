@@ -1,33 +1,45 @@
 # Keyboard Shortcuts
 
 Ortu is keyboard-first. Shortcut labels adapt to your OS (⌘/⌥/⇧ on macOS,
-Ctrl/Alt/Shift elsewhere). The labels and defaults live in one place:
-`src/lib/shortcuts.ts`.
+Ctrl/Alt/Shift elsewhere).
 
 ## Global shortcuts (work anywhere)
 
-These are registered system-wide and are **rebindable** in
-**Settings → Global Shortcuts** (with a one-click *Restore defaults*).
+On macOS and Windows, Ortu registers these system-wide and they are
+**rebindable** in **Settings → Global shortcuts**. On Linux, see
+[Linux](#linux).
 
-| Action | Default (macOS) | Default (Win/Linux) | `app_meta` key |
-|--------|-----------------|---------------------|----------------|
-| Open quick popup | `⌥V` | `Alt+V` | `shortcut_open_popup` |
-| Copy selection to stack (any app) | `⌘⇧C` | `Ctrl+Shift+C` | `shortcut_copy_stack` |
-| Paste next item from stack | `⌥⇧V` | `Alt+Shift+V` | `shortcut_paste_stack` |
+| Action | Default (macOS) | Default (Windows) | `app_meta` key |
+|--------|-----------------|-------------------|----------------|
+| Open quick popup | `⌃⌘V` | `Alt+V` | `shortcut_open_popup` |
+| Copy selection to stack (any app) | `⌃⌘C` | `Ctrl+Shift+C` | `shortcut_copy_stack` |
+| Paste next item from stack | `⌃⌘B` | `Alt+Shift+V` | `shortcut_paste_stack` |
 
 **Copy-to-stack** sends the OS copy command to the focused app, then enqueues the
 result. **Paste-next-from-stack** pastes the next queued item into the focused
 app. Together they let you collect several things and paste them in sequence.
 
-### Rebinding
+### Rebinding (macOS and Windows)
 
-1. Open **Settings → Global Shortcuts**.
-2. Click a shortcut and press the new combination (must include a modifier).
-3. If the combo is already taken by the OS or another app, the change is
-   rejected and the previous binding is restored.
+1. Open **Settings → Global shortcuts**.
+2. Click a shortcut and press the new combination (`Esc` keeps the old one).
+3. If the system refuses the combination, Settings says so.
 
-Bindings are accelerator strings (e.g.
-`CommandOrControl+Shift+C`) stored in `app_meta`.
+Bindings are accelerator strings (e.g. `CommandOrControl+Shift+C`) stored in
+`app_meta`.
+
+### Linux
+
+Ortu does not register global shortcuts on Linux, and Settings has no section
+for them. Bind these commands in your desktop or compositor:
+
+| Action | Command |
+|--------|---------|
+| Open or close the quick popup | `ortu --popup` |
+| Paste next item from stack | `ortu --paste-next` |
+| Copy selection to stack | `ortu --copy-stack` |
+
+The [README](../README.md#command-line) has the steps for KDE Plasma and niri.
 
 ## In-app shortcuts (main window)
 
@@ -67,5 +79,5 @@ Deleting a pinned or grouped entry asks first (`Enter` confirms, `Esc` cancels).
 ## Notes
 
 - The in-app shortcuts above are currently fixed (not rebindable). Only the three
-  **global** hotkeys are customizable today.
+  **global** hotkeys are customizable today (on Linux, in your desktop).
 - The Help dialog (in-app) always reflects your current global bindings.
